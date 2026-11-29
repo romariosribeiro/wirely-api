@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -30,6 +31,7 @@ type BlockedUser struct {
 type UserDetails struct {
 	JID          string `json:"jid"`
 	Phone        string `json:"phone"`
+	Saved        bool   `json:"saved"`
 	Status       string `json:"status,omitempty"`
 	PictureID    string `json:"pictureId,omitempty"`
 	LID          string `json:"lid,omitempty"`
@@ -101,6 +103,9 @@ func (m *Manager) GetUsers(ctx context.Context, id string, numbers []string) ([]
 	if err != nil {
 		return nil, err
 	}
+	if current.client.Store.Contacts == nil {
+		return nil, errors.New("contact store is unavailable")
+	}
 	jids := make([]types.JID, 0, len(numbers))
 	seen := make(map[string]struct{}, len(numbers))
 	for _, number := range numbers {
@@ -126,15 +131,49 @@ func (m *Manager) GetUsers(ctx context.Context, id string, numbers []string) ([]
 		if !info.LID.IsEmpty() {
 			item.LID = info.LID.String()
 		}
-		if current.client.Store.Contacts != nil {
-			contact, contactErr := current.client.Store.Contacts.GetContact(ctx, jid)
-			if contactErr == nil && contact.Found {
-				item.FirstName, item.FullName, item.PushName, item.BusinessName = contact.FirstName, contact.FullName, contact.PushName, contact.BusinessName
-			}
+		contact, err := synchronizedUserContact(ctx, current.client.Store, jid, info.LID)
+		if err != nil {
+			return nil, fmt.Errorf("read synchronized contact: %w", err)
+		}
+		if contact.Found {
+			item.FirstName, item.FullName, item.PushName, item.BusinessName = contact.FirstName, contact.FullName, contact.PushName, contact.BusinessName
+			item.Saved = hasSavedContactName(contact)
 		}
 		result = append(result, item)
 	}
 	return result, nil
+}
+
+func hasSavedContactName(contact types.ContactInfo) bool {
+	return contact.Found && firstNotEmpty(contact.FirstName, contact.FullName) != ""
+}
+
+func synchronizedUserContact(ctx context.Context, device *store.Device, jid, lid types.JID) (types.ContactInfo, error) {
+	contact, err := device.Contacts.GetContact(ctx, jid)
+	if err != nil || hasSavedContactName(contact) {
+		return contact, err
+	}
+
+	// A synchronized contact name can be stored under either the phone JID or its LID.
+	alternate := lid
+	if jid.Server != types.DefaultUserServer || lid.Server != types.HiddenUserServer || lid.IsEmpty() {
+		if device.LIDs == nil {
+			return contact, nil
+		}
+		alternate, err = device.GetAltJID(ctx, jid)
+	}
+	if err != nil || alternate.IsEmpty() {
+		return contact, err
+	}
+	alias, err := device.Contacts.GetContact(ctx, alternate.ToNonAD())
+	if err != nil || !hasSavedContactName(alias) {
+		return contact, err
+	}
+	if !contact.Found {
+		return alias, nil
+	}
+	contact.FirstName, contact.FullName = alias.FirstName, alias.FullName
+	return contact, nil
 }
 
 func mapBlockedUsers(list *types.Blocklist) []BlockedUser {

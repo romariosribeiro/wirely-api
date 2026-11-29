@@ -219,7 +219,7 @@ const profileEndpoints: ProfileEndpointInfo[] = [
   },
   {
     id: 'user-info', method: 'POST', path: '/api/user/info', title: 'Consultar usuário',
-    description: 'Consulta recado, foto, LID e nomes conhecidos de até 100 telefones.',
+    description: 'Consulta dados de até 100 telefones. O campo saved é true quando há um nome salvo na agenda sincronizada da instância e false quando nenhum nome salvo foi encontrado.',
     json: '{"number":["5511999999999"]}', php: "'number' => ['5511999999999'],", python: "'number': ['5511999999999'],",
   },
   {
@@ -1016,7 +1016,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.11</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.12</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">

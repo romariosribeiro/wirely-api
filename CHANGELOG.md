@@ -5,6 +5,10 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.12] - 2026-11-29
+
+- Return `saved` for each `/api/user/info` result based on names in the instance's synced address book, including contacts stored under a known LID.
+
 ## [0.18.11] - 2026-11-27
 
 - Update whatsmeow from `19d61352436f` to `3fe87b230cba`, including improvements to retries, media integrity checks, and handling of wrapped messages.
@@ -283,7 +287,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.11...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.12...HEAD
+[0.18.12]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.12
 [0.18.11]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.11
 [0.18.10]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.10
 [0.18.9]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.9

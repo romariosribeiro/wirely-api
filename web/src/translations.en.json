@@ -516,7 +516,7 @@
   "Listar contatos do usuário": "Get user contacts",
   "Lista os contatos sincronizados da conta conectada, com nomes e JIDs disponíveis.": "Lists the connected account's synced contacts with available names and JIDs.",
   "Consultar usuário": "Get user",
-  "Consulta recado, foto, LID e nomes conhecidos de até 100 telefones.": "Gets about text, photo, LID, and known names for up to 100 phone numbers.",
+  "Consulta dados de até 100 telefones. O campo saved é true quando há um nome salvo na agenda sincronizada da instância e false quando nenhum nome salvo foi encontrado.": "Looks up up to 100 phone numbers. The saved field is true when the instance's synced address book has a saved name and false when no saved name was found.",
   "Desbloquear contato": "Unblock contact",
   "Desbloqueia o contato e retorna a lista de bloqueados atualizada.": "Unblocks the contact and returns the updated block list.",
   "Visibilidade comum": "Common visibility",

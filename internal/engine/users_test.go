@@ -1,10 +1,54 @@
 package engine
 
 import (
+	"context"
 	"testing"
 
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 )
+
+type testUserContacts struct {
+	store.NoopStore
+	contacts map[types.JID]types.ContactInfo
+	lid      types.JID
+}
+
+func (s *testUserContacts) GetContact(_ context.Context, jid types.JID) (types.ContactInfo, error) {
+	return s.contacts[jid], nil
+}
+
+func (s *testUserContacts) GetLIDForPN(context.Context, types.JID) (types.JID, error) {
+	return s.lid, nil
+}
+
+func TestSynchronizedUserContact(t *testing.T) {
+	phone := types.NewJID("5511999999999", types.DefaultUserServer)
+	lid := types.NewJID("1234", types.HiddenUserServer)
+	for _, test := range []struct {
+		name                   string
+		phoneInfo, lidInfo     types.ContactInfo
+		responseLID, storedLID types.JID
+		wantSaved              bool
+		wantName               string
+	}{
+		{name: "absent"},
+		{name: "profile names only", phoneInfo: types.ContactInfo{Found: true, PushName: "Profile", BusinessName: "Business"}},
+		{name: "empty address-book name", phoneInfo: types.ContactInfo{Found: true, FullName: "  "}},
+		{name: "saved under phone", phoneInfo: types.ContactInfo{Found: true, FullName: "Maria"}, wantSaved: true, wantName: "Maria"},
+		{name: "saved under current LID", responseLID: lid, lidInfo: types.ContactInfo{Found: true, FirstName: "Maria"}, wantSaved: true, wantName: "Maria"},
+		{name: "saved under stored LID", storedLID: lid, lidInfo: types.ContactInfo{Found: true, FullName: "Maria"}, wantSaved: true, wantName: "Maria"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			contacts := &testUserContacts{contacts: map[types.JID]types.ContactInfo{phone: test.phoneInfo, lid: test.lidInfo}, lid: test.storedLID}
+			device := &store.Device{Contacts: contacts, LIDs: contacts}
+			contact, err := synchronizedUserContact(context.Background(), device, phone, test.responseLID)
+			if err != nil || hasSavedContactName(contact) != test.wantSaved || firstNotEmpty(contact.FullName, contact.FirstName) != test.wantName {
+				t.Fatalf("unexpected contact %+v, error %v", contact, err)
+			}
+		})
+	}
+}
 
 func TestMapBlockedUsersNormalizesAndSorts(t *testing.T) {
 	users := mapBlockedUsers(&types.Blocklist{Items: []types.BlocklistItem{

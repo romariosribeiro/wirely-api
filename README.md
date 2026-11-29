@@ -683,7 +683,7 @@ format without `+`. The existing check route is shared instead of duplicated:
 | `GET` | `/api/user/blocklist` | Get the current block list |
 | `POST` | `/api/contacts/check` | Check up to 100 WhatsApp users |
 | `GET` | `/api/user/contacts` | Get synced contacts |
-| `POST` | `/api/user/info` | Get details for up to 100 users |
+| `POST` | `/api/user/info` | Get details and synced address-book status for up to 100 users |
 | `POST` | `/api/user/unblock` | Unblock a contact |
 
 ```bash
@@ -697,6 +697,11 @@ curl -X POST 'http://localhost:8080/api/user/info' \
   -H 'Content-Type: application/json' \
   -d '{"number":["5511999999999"]}'
 ```
+
+Each `/api/user/info` result includes a boolean `saved`. `true` means a saved
+first or full name was found in the instance's synced address book. `false`
+means no saved name has been synced for that number. The user's own profile name
+(`pushName`) and business name do not count as address-book names.
 
 Avatar URLs are temporary WhatsApp URLs. A user without a visible profile
 photo returns its `jid` without `url`; this is a valid response, not an error.

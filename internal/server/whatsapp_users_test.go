@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -36,7 +37,11 @@ func (manager *recordingWhatsAppUserManager) SetContactBlocked(_ context.Context
 
 func (manager *recordingWhatsAppUserManager) GetUsers(_ context.Context, id string, numbers []string) ([]engine.UserDetails, error) {
 	manager.instanceID, manager.numbers = id, append([]string(nil), numbers...)
-	return []engine.UserDetails{{JID: numbers[0] + "@s.whatsapp.net", Phone: numbers[0]}}, nil
+	users := make([]engine.UserDetails, 0, len(numbers))
+	for _, number := range numbers {
+		users = append(users, engine.UserDetails{JID: number + "@s.whatsapp.net", Phone: number, Saved: number == "5511999999999"})
+	}
+	return users, nil
 }
 
 func TestWhatsAppUserEndpoints(t *testing.T) {
@@ -75,5 +80,27 @@ func TestWhatsAppUserEndpointsRequireBearer(t *testing.T) {
 	New(Dependencies{Store: testStore(t), WhatsAppUsers: &recordingWhatsAppUserManager{}}).Handler().ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/user/blocklist", nil))
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("expected unauthorized, got %d", response.Code)
+	}
+}
+
+func TestWhatsAppUserInfoIncludesSavedForEveryNumber(t *testing.T) {
+	store := testStore(t)
+	instance, err := store.CreateInstance(context.Background(), "Saved contacts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := New(Dependencies{Store: store, WhatsAppUsers: &recordingWhatsAppUserManager{}})
+	request := httptest.NewRequest(http.MethodPost, "/api/user/info", strings.NewReader(`{"number":["5511999999999","5511888888888"]}`))
+	request.Header.Set("Authorization", "Bearer "+instance.APIToken)
+	response := httptest.NewRecorder()
+	app.Handler().ServeHTTP(response, request)
+	var body struct {
+		Data []struct {
+			Saved *bool `json:"saved"`
+		} `json:"data"`
+	}
+	if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &body) != nil ||
+		len(body.Data) != 2 || body.Data[0].Saved == nil || !*body.Data[0].Saved || body.Data[1].Saved == nil || *body.Data[1].Saved {
+		t.Fatalf("expected saved true and false, got %d %s", response.Code, response.Body.String())
 	}
 }
