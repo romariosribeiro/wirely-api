@@ -5,6 +5,10 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.14] - 2026-11-29
+
+- Accept optional `duration` in whole seconds for immediate and queued audio and pass it through to WhatsApp as `AudioMessage.Seconds`.
+
 ## [0.18.13] - 2026-11-29
 
 - Require a verified recipient receipt for confirmed WhatsApp delivery and return `deliveryConfirmed` from the message status endpoint.
@@ -292,7 +296,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.13...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.14...HEAD
+[0.18.14]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.14
 [0.18.13]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.13
 [0.18.12]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.12
 [0.18.11]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.11

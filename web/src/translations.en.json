@@ -713,7 +713,7 @@
   "Mensagem de até 4.096 caracteres em JSON.": "A JSON message up to 4,096 characters.",
   "Use type=image com legenda opcional.": "Use type=image with an optional caption.",
   "Use type=video com legenda opcional.": "Use type=video with an optional caption.",
-  "Use type=audio; voice=true envia como voz OGG/Opus.": "Use type=audio; voice=true sends an OGG/Opus voice message.",
+  "Use type=audio e, se quiser, informe duration em segundos inteiros. Use voice=true para áudio OGG/Opus como mensagem de voz.": "Use type=audio and optionally provide duration in whole seconds. Use voice=true for OGG/Opus voice messages.",
   "Use type=document; o nome original do arquivo é preservado.": "Use type=document; the original filename is preserved.",
   "Use type=sticker com um arquivo WebP sem legenda.": "Use type=sticker with an uncaptioned WebP file.",
   "Latitude e longitude, com nome e endereço opcionais.": "Latitude and longitude with an optional name and address.",

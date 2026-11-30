@@ -81,11 +81,21 @@ func readMediaRequest(w http.ResponseWriter, r *http.Request) (engine.MediaPaylo
 	}
 	voice, _ := strconv.ParseBool(r.FormValue("voice"))
 	viewOnce, _ := strconv.ParseBool(r.FormValue("viewOnce"))
+	var duration uint64
+	if values, exists := r.MultipartForm.Value["duration"]; exists {
+		if len(values) != 1 {
+			return engine.MediaPayload{}, "", http.StatusUnprocessableEntity, errors.New("provide duration once in whole seconds")
+		}
+		duration, err = strconv.ParseUint(strings.TrimSpace(values[0]), 10, 32)
+		if err != nil || duration == 0 {
+			return engine.MediaPayload{}, "", http.StatusUnprocessableEntity, errors.New("duration must be a positive whole number of seconds")
+		}
+	}
 	messageOptions, err := parseMultipartMessageOptions(r.FormValue("messageOptions"))
 	if err != nil {
 		return engine.MediaPayload{}, "", http.StatusUnprocessableEntity, err
 	}
-	media := engine.MediaPayload{Kind: kind, Data: data, MIMEType: mimeType, FileName: header.Filename, Caption: r.FormValue("caption"), Voice: voice, ViewOnce: viewOnce, Options: messageOptions}
+	media := engine.MediaPayload{Kind: kind, Data: data, MIMEType: mimeType, FileName: header.Filename, Caption: r.FormValue("caption"), Voice: voice, DurationSeconds: uint32(duration), ViewOnce: viewOnce, Options: messageOptions}
 	if err := engine.ValidateMedia(&media); err != nil {
 		return engine.MediaPayload{}, "", http.StatusUnprocessableEntity, err
 	}

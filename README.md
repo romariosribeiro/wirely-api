@@ -263,7 +263,8 @@ groups (`groupJids`), matching WhatsApp's community model, not individual users.
 The required media `type` is `image`, `video`, `audio`, `document`, or
 `sticker`. Uploads are limited to 32 MB and the MIME type is validated. Use
 `caption` with images, videos, and documents; use `voice=true` only for
-OGG/Opus audio. Stickers must be WebP and do not accept captions. All endpoints
+OGG/Opus audio. Both immediate and queued audio accept optional `duration` in
+whole seconds, such as `duration=30`. Stickers must be WebP and do not accept captions. All endpoints
 require the instance token in the `Authorization: Bearer wly_...` header.
 Synchronous sends accept optional `options` with `presence` set to
 `composing` or `recording` and `delay` between `0` and `60000`

@@ -28,14 +28,15 @@ const (
 )
 
 type MediaPayload struct {
-	Kind     MediaKind
-	Data     []byte
-	MIMEType string
-	FileName string
-	Caption  string
-	Voice    bool
-	ViewOnce bool
-	Options  MessageOptions
+	Kind            MediaKind
+	Data            []byte
+	MIMEType        string
+	FileName        string
+	Caption         string
+	Voice           bool
+	DurationSeconds uint32
+	ViewOnce        bool
+	Options         MessageOptions
 }
 
 func (m *Manager) SendMedia(ctx context.Context, id, recipient string, media MediaPayload) (SentMessage, error) {
@@ -82,15 +83,22 @@ func (m *Manager) SendMedia(ctx context.Context, id, recipient string, media Med
 	if timestamp.IsZero() {
 		timestamp = time.Now().UTC()
 	}
-	m.emit(newEvent("message.sent", id, timestamp, map[string]any{
+	data := map[string]any{
 		"id": string(response.ID), "chat": jid.String(), "fromMe": true, "isGroup": jid.Server == types.GroupServer,
 		"type": string(media.Kind), "text": media.Caption, "mimetype": media.MIMEType,
 		"fileName": media.FileName, "fileSize": len(media.Data),
-	}))
+	}
+	if media.DurationSeconds > 0 {
+		data["duration"] = media.DurationSeconds
+	}
+	m.emit(newEvent("message.sent", id, timestamp, data))
 	return SentMessage{ID: string(response.ID), Recipient: display, Timestamp: timestamp.Format(time.RFC3339), Type: string(media.Kind)}, nil
 }
 
 func ValidateMedia(media *MediaPayload) error {
+	if media.DurationSeconds > 0 && media.Kind != MediaAudio {
+		return errors.New("duration is only supported for audio")
+	}
 	if len(media.Data) == 0 {
 		return errors.New("file is required")
 	}
@@ -173,7 +181,11 @@ func uploadedMessage(media MediaPayload, upload whatsmeow.UploadResponse) *waE2E
 	case MediaVideo:
 		return &waE2E.Message{VideoMessage: &waE2E.VideoMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), Caption: proto.String(media.Caption), StreamingSidecar: upload.StreamingSidecar}}
 	case MediaAudio:
-		return &waE2E.Message{AudioMessage: &waE2E.AudioMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), PTT: proto.Bool(media.Voice)}}
+		audio := &waE2E.AudioMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), PTT: proto.Bool(media.Voice)}
+		if media.DurationSeconds > 0 {
+			audio.Seconds = proto.Uint32(media.DurationSeconds)
+		}
+		return &waE2E.Message{AudioMessage: audio}
 	case MediaSticker:
 		return &waE2E.Message{StickerMessage: &waE2E.StickerMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType)}}
 	default:

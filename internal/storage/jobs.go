@@ -18,12 +18,13 @@ var (
 )
 
 type JobPayload struct {
-	Message  string `json:"message,omitempty"`
-	Caption  string `json:"caption,omitempty"`
-	Voice    bool   `json:"voice,omitempty"`
-	MIMEType string `json:"mimeType,omitempty"`
-	FileName string `json:"fileName,omitempty"`
-	FileSize int    `json:"fileSize,omitempty"`
+	Message         string `json:"message,omitempty"`
+	Caption         string `json:"caption,omitempty"`
+	Voice           bool   `json:"voice,omitempty"`
+	DurationSeconds uint32 `json:"duration,omitempty"`
+	MIMEType        string `json:"mimeType,omitempty"`
+	FileName        string `json:"fileName,omitempty"`
+	FileSize        int    `json:"fileSize,omitempty"`
 }
 
 type JobResult struct {

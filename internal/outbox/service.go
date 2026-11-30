@@ -131,7 +131,7 @@ func (s *Service) EnqueueMedia(ctx context.Context, instanceID, recipient string
 	if err != nil {
 		return storage.MessageJob{}, false, err
 	}
-	payload := storage.JobPayload{Caption: media.Caption, Voice: media.Voice, MIMEType: media.MIMEType, FileName: media.FileName, FileSize: len(media.Data)}
+	payload := storage.JobPayload{Caption: media.Caption, Voice: media.Voice, MIMEType: media.MIMEType, FileName: media.FileName, FileSize: len(media.Data), DurationSeconds: media.DurationSeconds}
 	return s.create(ctx, storage.MessageJobCreate{InstanceID: instanceID, Kind: string(media.Kind), Recipient: phone,
 		Payload: payload, ScheduledAt: scheduledAt, IdempotencySchedule: scheduleFingerprint, MaxAttempts: defaultMaxAttempts, IdempotencyKey: idempotencyKey}, media.Data)
 }
@@ -304,6 +304,7 @@ func (s *Service) deliver(job storage.MessageJob) {
 			sent, err = s.sender.SendMedia(ctx, job.InstanceID, job.Recipient, engine.MediaPayload{
 				Kind: engine.MediaKind(job.Kind), Data: data, MIMEType: job.Payload.MIMEType,
 				FileName: job.Payload.FileName, Caption: job.Payload.Caption, Voice: job.Payload.Voice,
+				DurationSeconds: job.Payload.DurationSeconds,
 			})
 		}
 	default:

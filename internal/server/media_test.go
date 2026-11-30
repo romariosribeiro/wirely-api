@@ -96,8 +96,10 @@ func TestPublicMessageEndpoints(t *testing.T) {
 			func(media engine.MediaPayload) bool {
 				return media.Kind == engine.MediaVideo && media.MIMEType == "video/mp4" && media.Caption == "Clip"
 			}},
-		{"audio", "voice.ogg", "audio/ogg", []byte("OggSdata"), map[string]string{"voice": "true"},
-			func(media engine.MediaPayload) bool { return media.Kind == engine.MediaAudio && media.Voice }},
+		{"audio", "voice.ogg", "audio/ogg", []byte("OggSdata"), map[string]string{"voice": "true", "duration": "30"},
+			func(media engine.MediaPayload) bool {
+				return media.Kind == engine.MediaAudio && media.Voice && media.DurationSeconds == 30
+			}},
 		{"document", "invoice.pdf", "application/pdf", []byte("%PDF-1.7"), map[string]string{"caption": "Invoice"},
 			func(media engine.MediaPayload) bool {
 				return media.Kind == engine.MediaDocument && media.FileName == "invoice.pdf"
@@ -158,6 +160,14 @@ func TestUnifiedMediaEndpointValidatesAuthenticationTypeAndPayload(t *testing.T)
 	app.Handler().ServeHTTP(wrongResponse, wrong)
 	if wrongResponse.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("wrong media accepted: %d %s", wrongResponse.Code, wrongResponse.Body.String())
+	}
+	for _, duration := range []string{"", "0", "-1", "2.5", "4294967296"} {
+		invalid := multipartRequest(t, "/api/send/media", instance.APIToken, "5511999999999", "voice.ogg", "audio/ogg", []byte("OggSdata"), map[string]string{"type": "audio", "duration": duration})
+		response := httptest.NewRecorder()
+		app.Handler().ServeHTTP(response, invalid)
+		if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "duration") {
+			t.Fatalf("invalid duration %q accepted: %d %s", duration, response.Code, response.Body.String())
+		}
 	}
 
 	for _, oldEndpoint := range []string{"/api/send/image", "/api/send/audio", "/api/send/document"} {

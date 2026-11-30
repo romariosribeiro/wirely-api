@@ -68,10 +68,11 @@ func TestRetryableSendErrors(t *testing.T) {
 }
 
 type fakeSender struct {
-	mu         sync.Mutex
-	textCalls  int
-	mediaCalls int
-	err        error
+	mu            sync.Mutex
+	textCalls     int
+	mediaCalls    int
+	mediaDuration uint32
+	err           error
 }
 
 func (sender *fakeSender) SendText(_ context.Context, _ string, recipient, _ string) (engine.SentMessage, error) {
@@ -88,6 +89,7 @@ func (sender *fakeSender) SendMedia(_ context.Context, _ string, recipient strin
 	sender.mu.Lock()
 	defer sender.mu.Unlock()
 	sender.mediaCalls++
+	sender.mediaDuration = media.DurationSeconds
 	if sender.err != nil {
 		return engine.SentMessage{}, sender.err
 	}
@@ -187,14 +189,16 @@ func TestQueuedMediaIsPrivateAndRemovedOnCancel(t *testing.T) {
 	}
 }
 
-func TestWorkerDeliversVideoAndSticker(t *testing.T) {
+func TestWorkerDeliversQueuedMedia(t *testing.T) {
 	tests := []engine.MediaPayload{
+		{Kind: engine.MediaAudio, Data: []byte("OggSdata"), MIMEType: "audio/ogg", FileName: "voice.ogg", Voice: true, DurationSeconds: 30},
 		{Kind: engine.MediaVideo, Data: []byte("video"), MIMEType: "video/mp4", FileName: "clip.mp4", Caption: "Clip"},
 		{Kind: engine.MediaSticker, Data: []byte("webp"), MIMEType: "image/webp", FileName: "sticker.webp"},
 	}
 	for _, media := range tests {
 		t.Run(string(media.Kind), func(t *testing.T) {
-			store, service, instance := queueFixture(t, &fakeSender{})
+			sender := &fakeSender{}
+			store, service, instance := queueFixture(t, sender)
 			job, replayed, err := service.EnqueueMedia(context.Background(), instance.ID, "5511999999999", media, time.Time{}, "new-media-"+string(media.Kind))
 			if err != nil || replayed {
 				t.Fatalf("enqueue %s: %#v replayed=%v err=%v", media.Kind, job, replayed, err)
@@ -208,6 +212,12 @@ func TestWorkerDeliversVideoAndSticker(t *testing.T) {
 				if err == nil && current.Status == "sent" {
 					if current.Result == nil || current.Result.Type != string(media.Kind) {
 						t.Fatalf("unexpected %s result: %#v", media.Kind, current.Result)
+					}
+					sender.mu.Lock()
+					duration := sender.mediaDuration
+					sender.mu.Unlock()
+					if duration != media.DurationSeconds || current.Payload.DurationSeconds != media.DurationSeconds {
+						t.Fatalf("queued duration changed: stored=%d sent=%d want=%d", current.Payload.DurationSeconds, duration, media.DurationSeconds)
 					}
 					return
 				}

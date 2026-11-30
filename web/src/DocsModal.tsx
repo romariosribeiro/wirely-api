@@ -103,7 +103,7 @@ const endpoints: { id: Endpoint; title: string; description: string }[] = [
   { id: 'text', title: 'Texto', description: 'Mensagem de até 4.096 caracteres em JSON.' },
   { id: 'image', title: 'Imagem', description: 'Use type=image com legenda opcional.' },
   { id: 'video', title: 'Vídeo', description: 'Use type=video com legenda opcional.' },
-  { id: 'audio', title: 'Áudio', description: 'Use type=audio; voice=true envia como voz OGG/Opus.' },
+  { id: 'audio', title: 'Áudio', description: 'Use type=audio e, se quiser, informe duration em segundos inteiros. Use voice=true para áudio OGG/Opus como mensagem de voz.' },
   { id: 'document', title: 'Documento', description: 'Use type=document; o nome original do arquivo é preservado.' },
   { id: 'sticker', title: 'Figurinha', description: 'Use type=sticker com um arquivo WebP sem legenda.' },
   { id: 'location', title: 'Localização', description: 'Latitude e longitude, com nome e endereço opcionais.' },
@@ -1016,7 +1016,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.13</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.14</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">
