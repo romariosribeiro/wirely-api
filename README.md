@@ -265,8 +265,10 @@ The required media `type` is `image`, `video`, `audio`, `document`, or
 `caption` with images, videos, and documents; use `voice=true` only for
 OGG/Opus audio. Both immediate and queued audio accept optional `duration` in
 whole seconds, such as `duration=30`. Wirely detects the duration of Ogg/Opus
-audio when possible and sends the Opus codec in its MIME type. Stickers must be
-WebP and do not accept captions. All endpoints
+audio when possible and sends the Opus codec in its MIME type. Voice notes
+(`voice=true`) include a waveform when Wirely can decode the Opus audio, up to
+five minutes. Stickers
+must be WebP and do not accept captions. All endpoints
 require the instance token in the `Authorization: Bearer wly_...` header.
 Synchronous sends accept optional `options` with `presence` set to
 `composing` or `recording` and `delay` between `0` and `60000`

@@ -5,6 +5,10 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.16] - 2026-11-30
+
+- Generate WhatsApp waveforms from the actual audio in Ogg/Opus voice notes.
+
 ## [0.18.15] - 2026-11-29
 
 - Send Ogg/Opus audio with the explicit `audio/ogg; codecs=opus` MIME type for both voice notes and regular audio.
@@ -301,7 +305,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.15...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.16...HEAD
+[0.18.16]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.16
 [0.18.15]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.15
 [0.18.14]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.14
 [0.18.13]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.13

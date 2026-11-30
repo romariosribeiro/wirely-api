@@ -3,6 +3,7 @@ module github.com/romariosribeiro/wirely-api
 go 1.26.0
 
 require (
+	github.com/pion/opus v0.1.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	go.mau.fi/whatsmeow v0.0.0-20261127144454-3fe87b230cba
 	golang.org/x/net v0.62.0

@@ -2,10 +2,8 @@ package engine
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
-	"math"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -72,6 +70,9 @@ func (m *Manager) SendMedia(ctx context.Context, id, recipient string, media Med
 		return SentMessage{}, fmt.Errorf("upload WhatsApp media: %w", err)
 	}
 	message := uploadedMessage(media, upload)
+	if audio := message.GetAudioMessage(); audio != nil && audio.GetPTT() {
+		audio.Waveform = oggOpusWaveform(ctx, media.Data)
+	}
 	if err := applyMessageOptions(message, jid, media.Options); err != nil {
 		return SentMessage{}, err
 	}
@@ -217,45 +218,4 @@ func uploadedMessage(media MediaPayload, upload whatsmeow.UploadResponse) *waE2E
 
 func isOggAudio(mimeType string) bool {
 	return mimeType == "audio/ogg" || mimeType == "application/ogg"
-}
-
-// Ogg Opus granule positions count decoded samples at 48 kHz, including the pre-skip.
-// A recognized Opus stream can still have an unknown duration when its end page is absent.
-func oggOpusInfo(data []byte) (seconds uint32, opus bool) {
-	const pageHeader = 27
-	const samplesPerSecond = 48000
-	var preSkip uint64
-	var stream uint32
-	for first := true; len(data) >= pageHeader; first = false {
-		payloadStart := pageHeader + int(data[26])
-		if string(data[:4]) != "OggS" || data[4] != 0 || payloadStart > len(data) {
-			return 0, opus
-		}
-		pageEnd := payloadStart
-		for _, segment := range data[pageHeader:payloadStart] {
-			pageEnd += int(segment)
-		}
-		if pageEnd > len(data) {
-			return 0, opus
-		}
-		serial := binary.LittleEndian.Uint32(data[14:18])
-		if first {
-			payload := data[payloadStart:pageEnd]
-			if data[5]&2 == 0 || data[26] == 0 || data[27] < 19 || len(payload) < 19 || string(payload[:8]) != "OpusHead" {
-				return 0, false
-			}
-			opus = true
-			preSkip = uint64(binary.LittleEndian.Uint16(payload[10:12]))
-			stream = serial
-		}
-		if serial == stream && data[5]&4 != 0 {
-			end := binary.LittleEndian.Uint64(data[6:14])
-			if end <= preSkip || end-preSkip > uint64(math.MaxUint32)*samplesPerSecond {
-				return 0, opus
-			}
-			return uint32(max(1, (end-preSkip)/samplesPerSecond)), opus
-		}
-		data = data[pageEnd:]
-	}
-	return 0, opus
 }
