@@ -23,7 +23,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.14"
+	spec["info"].(map[string]any)["version"] = "0.18.15"
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -89,7 +89,7 @@ func buildExtendedOpenAPI() []byte {
 	mediaProps["viewOnce"] = map[string]any{"type": "boolean", "description": "Somente imagem ou vídeo"}
 	queueMedia := requestBodies["QueueMedia"].(map[string]any)
 	queueMediaProps := queueMedia["content"].(map[string]any)["multipart/form-data"].(map[string]any)["schema"].(map[string]any)["properties"].(map[string]any)
-	duration := map[string]any{"type": "integer", "minimum": 1, "maximum": 4294967295, "example": 30, "description": "Somente áudio. Duração em segundos inteiros."}
+	duration := map[string]any{"type": "integer", "minimum": 1, "maximum": 4294967295, "example": 30, "description": "Somente áudio. Duração em segundos inteiros. Para OGG/Opus, a duração é detectada quando possível se o campo estiver ausente."}
 	mediaProps["duration"] = duration
 	queueMediaProps["duration"] = duration
 	schemas["JobPayload"].(map[string]any)["properties"].(map[string]any)["duration"] = duration

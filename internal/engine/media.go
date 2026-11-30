@@ -2,8 +2,10 @@ package engine
 
 import (
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
+	"math"
 	"mime"
 	"path/filepath"
 	"strings"
@@ -25,6 +27,7 @@ const (
 	MediaDocument MediaKind = "document"
 	MediaSticker  MediaKind = "sticker"
 	MaxMediaBytes           = 32 << 20
+	oggOpusMIME             = "audio/ogg; codecs=opus"
 )
 
 type MediaPayload struct {
@@ -88,8 +91,11 @@ func (m *Manager) SendMedia(ctx context.Context, id, recipient string, media Med
 		"type": string(media.Kind), "text": media.Caption, "mimetype": media.MIMEType,
 		"fileName": media.FileName, "fileSize": len(media.Data),
 	}
-	if media.DurationSeconds > 0 {
-		data["duration"] = media.DurationSeconds
+	if audio := message.GetAudioMessage(); audio != nil {
+		data["mimetype"] = audio.GetMimetype()
+		if audio.Seconds != nil {
+			data["duration"] = audio.GetSeconds()
+		}
 	}
 	m.emit(newEvent("message.sent", id, timestamp, data))
 	return SentMessage{ID: string(response.ID), Recipient: display, Timestamp: timestamp.Format(time.RFC3339), Type: string(media.Kind)}, nil
@@ -122,11 +128,13 @@ func ValidateMedia(media *MediaPayload) error {
 		if media.ViewOnce {
 			return errors.New("viewOnce is only supported for image or video")
 		}
-		if !strings.HasPrefix(media.MIMEType, "audio/") && media.MIMEType != "application/ogg" {
+		if !strings.HasPrefix(media.MIMEType, "audio/") && !isOggAudio(media.MIMEType) {
 			return errors.New("audio endpoint requires an audio file")
 		}
-		if media.Voice && media.MIMEType != "audio/ogg" && media.MIMEType != "application/ogg" {
-			return errors.New("voice messages require an OGG/Opus audio file")
+		if media.Voice {
+			if _, opus := oggOpusInfo(media.Data); !isOggAudio(media.MIMEType) || !opus {
+				return errors.New("voice messages require an OGG/Opus audio file")
+			}
 		}
 	case MediaDocument:
 		if media.ViewOnce {
@@ -181,9 +189,23 @@ func uploadedMessage(media MediaPayload, upload whatsmeow.UploadResponse) *waE2E
 	case MediaVideo:
 		return &waE2E.Message{VideoMessage: &waE2E.VideoMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), Caption: proto.String(media.Caption), StreamingSidecar: upload.StreamingSidecar}}
 	case MediaAudio:
-		audio := &waE2E.AudioMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), PTT: proto.Bool(media.Voice)}
-		if media.DurationSeconds > 0 {
-			audio.Seconds = proto.Uint32(media.DurationSeconds)
+		audio := &waE2E.AudioMessage{
+			URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath),
+			MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256,
+			FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), PTT: proto.Bool(media.Voice),
+		}
+		duration := media.DurationSeconds
+		if isOggAudio(media.MIMEType) {
+			audio.Mimetype = proto.String("audio/ogg")
+			if seconds, opus := oggOpusInfo(media.Data); opus {
+				audio.Mimetype = proto.String(oggOpusMIME)
+				if duration == 0 {
+					duration = seconds
+				}
+			}
+		}
+		if duration > 0 {
+			audio.Seconds = proto.Uint32(duration)
 		}
 		return &waE2E.Message{AudioMessage: audio}
 	case MediaSticker:
@@ -191,4 +213,49 @@ func uploadedMessage(media MediaPayload, upload whatsmeow.UploadResponse) *waE2E
 	default:
 		return &waE2E.Message{DocumentMessage: &waE2E.DocumentMessage{URL: proto.String(upload.URL), DirectPath: proto.String(upload.DirectPath), MediaKey: upload.MediaKey, FileEncSHA256: upload.FileEncSHA256, FileSHA256: upload.FileSHA256, FileLength: proto.Uint64(upload.FileLength), Mimetype: proto.String(media.MIMEType), FileName: proto.String(media.FileName), Title: proto.String(media.FileName), Caption: proto.String(media.Caption)}}
 	}
+}
+
+func isOggAudio(mimeType string) bool {
+	return mimeType == "audio/ogg" || mimeType == "application/ogg"
+}
+
+// Ogg Opus granule positions count decoded samples at 48 kHz, including the pre-skip.
+// A recognized Opus stream can still have an unknown duration when its end page is absent.
+func oggOpusInfo(data []byte) (seconds uint32, opus bool) {
+	const pageHeader = 27
+	const samplesPerSecond = 48000
+	var preSkip uint64
+	var stream uint32
+	for first := true; len(data) >= pageHeader; first = false {
+		payloadStart := pageHeader + int(data[26])
+		if string(data[:4]) != "OggS" || data[4] != 0 || payloadStart > len(data) {
+			return 0, opus
+		}
+		pageEnd := payloadStart
+		for _, segment := range data[pageHeader:payloadStart] {
+			pageEnd += int(segment)
+		}
+		if pageEnd > len(data) {
+			return 0, opus
+		}
+		serial := binary.LittleEndian.Uint32(data[14:18])
+		if first {
+			payload := data[payloadStart:pageEnd]
+			if data[5]&2 == 0 || data[26] == 0 || data[27] < 19 || len(payload) < 19 || string(payload[:8]) != "OpusHead" {
+				return 0, false
+			}
+			opus = true
+			preSkip = uint64(binary.LittleEndian.Uint16(payload[10:12]))
+			stream = serial
+		}
+		if serial == stream && data[5]&4 != 0 {
+			end := binary.LittleEndian.Uint64(data[6:14])
+			if end <= preSkip || end-preSkip > uint64(math.MaxUint32)*samplesPerSecond {
+				return 0, opus
+			}
+			return uint32(max(1, (end-preSkip)/samplesPerSecond)), opus
+		}
+		data = data[pageEnd:]
+	}
+	return 0, opus
 }

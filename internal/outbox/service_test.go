@@ -191,7 +191,7 @@ func TestQueuedMediaIsPrivateAndRemovedOnCancel(t *testing.T) {
 
 func TestWorkerDeliversQueuedMedia(t *testing.T) {
 	tests := []engine.MediaPayload{
-		{Kind: engine.MediaAudio, Data: []byte("OggSdata"), MIMEType: "audio/ogg", FileName: "voice.ogg", Voice: true, DurationSeconds: 30},
+		{Kind: engine.MediaAudio, Data: []byte("mp3 audio"), MIMEType: "audio/mpeg", FileName: "audio.mp3", DurationSeconds: 30},
 		{Kind: engine.MediaVideo, Data: []byte("video"), MIMEType: "video/mp4", FileName: "clip.mp4", Caption: "Clip"},
 		{Kind: engine.MediaSticker, Data: []byte("webp"), MIMEType: "image/webp", FileName: "sticker.webp"},
 	}

@@ -5,6 +5,11 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.15] - 2026-11-29
+
+- Send Ogg/Opus audio with the explicit `audio/ogg; codecs=opus` MIME type for both voice notes and regular audio.
+- Detect Opus headers for voice notes and fill the duration from the file when the request omits it. Explicit `duration` values take precedence.
+
 ## [0.18.14] - 2026-11-29
 
 - Accept optional `duration` in whole seconds for immediate and queued audio and pass it through to WhatsApp as `AudioMessage.Seconds`.
@@ -296,7 +301,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.14...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.15...HEAD
+[0.18.15]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.15
 [0.18.14]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.14
 [0.18.13]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.13
 [0.18.12]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.12

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"encoding/binary"
 	"strings"
 	"testing"
 
@@ -26,6 +27,7 @@ func TestValidateMedia(t *testing.T) {
 		{name: "sticker caption", payload: MediaPayload{Kind: MediaSticker, Data: []byte("x"), MIMEType: "image/webp", Caption: "not supported"}, wantError: "does not support captions"},
 		{name: "document filename", payload: MediaPayload{Kind: MediaDocument, Data: []byte("x"), MIMEType: "application/pdf"}, wantError: "file name"},
 		{name: "voice format", payload: MediaPayload{Kind: MediaAudio, Data: []byte("mp3"), MIMEType: "audio/mpeg", Voice: true}, wantError: "OGG/Opus"},
+		{name: "voice with invalid ogg", payload: MediaPayload{Kind: MediaAudio, Data: []byte("OggS"), MIMEType: "audio/ogg", Voice: true}, wantError: "OGG/Opus"},
 		{name: "caption", payload: MediaPayload{Kind: MediaImage, Data: []byte("x"), MIMEType: "image/png", Caption: strings.Repeat("x", 1025)}, wantError: "1024"},
 	}
 	for _, test := range tests {
@@ -58,12 +60,48 @@ func TestUploadedMessageFields(t *testing.T) {
 	if sticker.GetMimetype() != "image/webp" || sticker.GetURL() != "url" {
 		t.Fatal("sticker fields were not copied")
 	}
-	audio := uploadedMessage(MediaPayload{Kind: MediaAudio, MIMEType: "audio/ogg", Voice: true}, upload).GetAudioMessage()
-	if !audio.GetPTT() || audio.GetMimetype() != "audio/ogg" {
-		t.Fatal("audio fields were not copied")
+	opusHead := make([]byte, 19)
+	copy(opusHead, "OpusHead")
+	binary.LittleEndian.PutUint16(opusHead[10:12], 312)
+	data := append(opusTestPage(2, 0, opusHead), opusTestPage(4, 48313, []byte{1})...)
+	for _, voice := range []bool{false, true} {
+		payload := MediaPayload{Kind: MediaAudio, Data: data, MIMEType: "application/ogg", Voice: voice}
+		for range 2 {
+			if err := ValidateMedia(&payload); err != nil {
+				t.Fatal(err)
+			}
+		}
+		audio := uploadedMessage(payload, upload).GetAudioMessage()
+		if audio.GetPTT() != voice || audio.GetMimetype() != "audio/ogg; codecs=opus" || audio.GetSeconds() != 1 {
+			t.Fatalf("invalid Opus audio fields (voice=%v): %v", voice, audio)
+		}
+		payload.DurationSeconds = 30
+		if got := uploadedMessage(payload, upload).GetAudioMessage().GetSeconds(); got != 30 {
+			t.Fatalf("explicit duration changed: %d", got)
+		}
+	}
+	attachment := uploadedMessage(MediaPayload{Kind: MediaAudio, MIMEType: "audio/mpeg"}, upload).GetAudioMessage()
+	if attachment.GetPTT() || attachment.GetMimetype() != "audio/mpeg" || attachment.Seconds != nil {
+		t.Fatal("audio attachment fields were changed")
+	}
+	if seconds, opus := oggOpusInfo(data[:len(data)-1]); seconds != 0 || !opus {
+		t.Fatalf("expected Opus with unknown duration for a truncated file, got %d, %v", seconds, opus)
+	}
+	if seconds, opus := oggOpusInfo([]byte("OggS")); seconds != 0 || opus {
+		t.Fatalf("incomplete header was accepted, got %d, %v", seconds, opus)
 	}
 	document := uploadedMessage(MediaPayload{Kind: MediaDocument, MIMEType: "application/pdf", FileName: "a.pdf", Caption: "doc"}, upload).GetDocumentMessage()
 	if document.GetFileName() != "a.pdf" || document.GetCaption() != "doc" {
 		t.Fatal("document fields were not copied")
 	}
+}
+
+func opusTestPage(flags byte, granule uint64, payload []byte) []byte {
+	page := make([]byte, 28, 28+len(payload))
+	copy(page, "OggS")
+	page[5] = flags
+	binary.LittleEndian.PutUint64(page[6:14], granule)
+	page[26] = 1
+	page[27] = byte(len(payload))
+	return append(page, payload...)
 }

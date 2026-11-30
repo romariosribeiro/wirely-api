@@ -96,7 +96,7 @@ func TestPublicMessageEndpoints(t *testing.T) {
 			func(media engine.MediaPayload) bool {
 				return media.Kind == engine.MediaVideo && media.MIMEType == "video/mp4" && media.Caption == "Clip"
 			}},
-		{"audio", "voice.ogg", "audio/ogg", []byte("OggSdata"), map[string]string{"voice": "true", "duration": "30"},
+		{"audio", "voice.ogg", "application/ogg", opusHeaderForMultipartTest(), map[string]string{"voice": "true", "duration": "30"},
 			func(media engine.MediaPayload) bool {
 				return media.Kind == engine.MediaAudio && media.Voice && media.DurationSeconds == 30
 			}},
@@ -131,6 +131,14 @@ func TestPublicMessageEndpoints(t *testing.T) {
 	if len(presence.states) != 12 || presence.states[0] != "composing" || presence.states[1] != "paused" {
 		t.Fatalf("unexpected presence sequence: %#v", presence.states)
 	}
+}
+
+func opusHeaderForMultipartTest() []byte {
+	page := make([]byte, 28+19)
+	copy(page, "OggS")
+	page[5], page[26], page[27] = 2, 1, 19
+	copy(page[28:], "OpusHead")
+	return page
 }
 
 func TestUnifiedMediaEndpointValidatesAuthenticationTypeAndPayload(t *testing.T) {
