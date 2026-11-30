@@ -695,7 +695,7 @@ func (m *Manager) handleEvent(current *session, event any) {
 		}
 		go m.emit(m.prepareIncomingMessage(current, value))
 	case *events.Receipt:
-		m.emit(receiptEvent(current.id, value))
+		go m.emit(receiptEvent(current.id, value, current.client.Store))
 	case *events.Presence:
 		m.rememberPresence(current.id, value)
 		m.emit(presenceEvent(current.id, value))

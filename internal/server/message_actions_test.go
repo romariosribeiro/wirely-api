@@ -167,7 +167,7 @@ func TestMessageStatusIsScopedByBearer(t *testing.T) {
 		app.Handler().ServeHTTP(response, r)
 		return response
 	}
-	if response := request(first.APIToken); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"status":"sent"`) {
+	if response := request(first.APIToken); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"status":"sent"`) || !strings.Contains(response.Body.String(), `"deliveryConfirmed":false`) {
 		t.Fatalf("owner could not read status: %d %s", response.Code, response.Body.String())
 	}
 	if response := request(second.APIToken); response.Code != http.StatusNotFound {

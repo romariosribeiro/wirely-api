@@ -12,18 +12,19 @@ import (
 var ErrChatMessageNotFound = fmt.Errorf("chat message not found")
 
 type ChatMessage struct {
-	EventID   string         `json:"eventId"`
-	MessageID string         `json:"messageId,omitempty"`
-	Event     string         `json:"event"`
-	Chat      string         `json:"chat"`
-	Sender    string         `json:"sender,omitempty"`
-	FromMe    bool           `json:"fromMe"`
-	IsGroup   bool           `json:"isGroup"`
-	PushName  string         `json:"pushName,omitempty"`
-	Type      string         `json:"type,omitempty"`
-	Text      string         `json:"text,omitempty"`
-	Timestamp string         `json:"timestamp"`
-	Data      map[string]any `json:"data"`
+	EventID        string         `json:"eventId"`
+	MessageID      string         `json:"messageId,omitempty"`
+	Event          string         `json:"event"`
+	Chat           string         `json:"chat"`
+	Sender         string         `json:"sender,omitempty"`
+	FromMe         bool           `json:"fromMe"`
+	IsGroup        bool           `json:"isGroup"`
+	PushName       string         `json:"pushName,omitempty"`
+	Type           string         `json:"type,omitempty"`
+	Text           string         `json:"text,omitempty"`
+	Timestamp      string         `json:"timestamp"`
+	Data           map[string]any `json:"data"`
+	DeliveryStatus string         `json:"deliveryStatus,omitempty"`
 }
 
 type ChatSummary struct {
@@ -171,7 +172,32 @@ ORDER BY timestamp DESC, event_id DESC LIMIT ? OFFSET ?`, instanceID, chat, page
 		}
 		items = append(items, item)
 	}
-	return items, total, rows.Err()
+	if err := rows.Close(); err != nil {
+		return nil, 0, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	statuses := make(map[string]MessageStatus)
+	var oldest time.Time
+	for _, item := range items {
+		if item.FromMe && item.MessageID != "" && item.Event == "message.sent" {
+			statuses[item.MessageID] = MessageStatus{Chat: chat, Status: "sent"}
+			if timestamp, err := time.Parse(time.RFC3339Nano, item.Timestamp); err == nil && (oldest.IsZero() || timestamp.Before(oldest)) {
+				oldest = timestamp
+			}
+		}
+	}
+	// The inbox polls frequently. Limit the scan to the time range of this page.
+	if err := s.applyMessageReceipts(ctx, instanceID, statuses, oldest.Add(-time.Minute).UnixMilli()); err != nil {
+		return nil, 0, err
+	}
+	for i := range items {
+		if items[i].FromMe && items[i].Event == "message.sent" {
+			items[i].DeliveryStatus = statuses[items[i].MessageID].Status
+		}
+	}
+	return items, total, nil
 }
 
 func (s *Store) FindChatMessage(ctx context.Context, instanceID, chat, messageID string) (ChatMessage, error) {

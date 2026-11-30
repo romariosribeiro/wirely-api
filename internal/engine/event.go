@@ -1,11 +1,13 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"time"
 
 	"github.com/romariosribeiro/wirely-api/internal/security"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 )
@@ -140,11 +142,44 @@ func messageText(message *waE2E.Message) string {
 	}
 }
 
-func receiptEvent(id string, value *events.Receipt) Event {
-	return newEvent("message.receipt", id, value.Timestamp, map[string]any{
-		"ids": value.MessageIDs, "chat": value.Chat.ToNonAD().String(),
-		"from": value.Sender.ToNonAD().String(), "type": string(value.Type),
-	})
+func receiptEvent(id string, value *events.Receipt, device *store.Device) Event {
+	chat, sender, alternate := receiptJID(value.Chat), receiptJID(value.Sender), receiptJID(value.SenderAlt)
+	fromMe := value.IsFromMe || value.Type == types.ReceiptTypeSender ||
+		value.Type == types.ReceiptTypeReadSelf || value.Type == types.ReceiptTypePlayedSelf
+	// Grouped receipts can populate Sender after whatsmeow computes IsFromMe.
+	for _, own := range []types.JID{device.GetJID(), device.GetLID()} {
+		own = receiptJID(own)
+		fromMe = fromMe || (!own.IsEmpty() && (sender == own || alternate == own))
+	}
+	fromRecipient := !fromMe && !sender.IsEmpty() &&
+		(sender.Server == types.DefaultUserServer || sender.Server == types.HiddenUserServer) &&
+		(value.IsGroup || chat == sender)
+	confirmed := fromRecipient && (value.Type == types.ReceiptTypeDelivered || value.Type == types.ReceiptTypeRead || value.Type == types.ReceiptTypePlayed)
+	data := map[string]any{
+		"ids": value.MessageIDs, "chat": chat.String(), "from": sender.String(), "type": string(value.Type),
+		"fromMe": fromMe, "deliveryConfirmed": confirmed,
+	}
+	if fromRecipient && !value.IsGroup {
+		if alternate.IsEmpty() && device != nil && device.LIDs != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			alternate, _ = device.GetAltJID(ctx, sender)
+			cancel()
+		}
+		if !alternate.IsEmpty() {
+			data["chatAlt"] = receiptJID(alternate).String()
+		}
+	}
+	return newEvent("message.receipt", id, value.Timestamp, data)
+}
+
+func receiptJID(jid types.JID) types.JID {
+	switch jid.Server {
+	case types.HostedServer:
+		jid.Server = types.DefaultUserServer
+	case types.HostedLIDServer:
+		jid.Server = types.HiddenUserServer
+	}
+	return jid.ToNonAD()
 }
 func presenceEvent(id string, value *events.Presence) Event {
 	data := map[string]any{"from": value.From.ToNonAD().String(), "unavailable": value.Unavailable}

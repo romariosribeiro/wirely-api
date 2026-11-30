@@ -36,6 +36,18 @@ function fullTime(value: string) {
   return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
+function deliveryLabel(message: ChatMessage) {
+  switch (message.deliveryStatus) {
+    case 'delivered': return message.isGroup ? 'Entregue a participante' : 'Entregue'
+    case 'read': return message.isGroup ? 'Lida por participante' : 'Lida'
+    case 'played': return message.isGroup ? 'Reproduzida por participante' : 'Reproduzida'
+    case 'sent':
+    case 'retry':
+    case 'server-error': return 'Entrega não confirmada'
+    default: return ''
+  }
+}
+
 export function InboxModal({ instance, canSend, onClose }: { instance: Instance; canSend: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const messageEnd = useRef<HTMLDivElement>(null)
@@ -208,7 +220,7 @@ export function InboxModal({ instance, canSend, onClose }: { instance: Instance;
                 <div className="messageEmpty"><p>Nenhuma mensagem recente com este contato.</p><small>Você pode iniciar a conversa abaixo.</small></div> :
                 renderedMessages.map((item) => <article className={`messageBubble ${item.fromMe ? 'outgoing' : 'incoming'} event-${item.event.split('.')[1]}`} key={item.eventId}>
                   {!item.fromMe && selected.isGroup && <strong>{item.pushName || (item.sender ?? '').split('@')[0]}</strong>}
-                  <p>{item.body}</p><span>{item.event === 'message.updated' && 'editada · '}{fullTime(item.timestamp)}</span>
+                  <p>{item.body}</p><span>{item.event === 'message.updated' && 'editada · '}{fullTime(item.timestamp)}{item.fromMe && item.deliveryStatus && <> · {deliveryLabel(item)}</>}</span>
                 </article>)}
               <div ref={messageEnd} />
             </div>

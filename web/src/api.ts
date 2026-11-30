@@ -95,6 +95,7 @@ export type ChatMessage = {
   type?: string
   text?: string
   timestamp: string
+  deliveryStatus?: 'sent' | 'delivered' | 'read' | 'played' | 'retry' | 'server-error'
   data: Record<string, unknown>
 }
 

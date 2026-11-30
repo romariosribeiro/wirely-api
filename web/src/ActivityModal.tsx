@@ -6,7 +6,7 @@ type View = 'events' | 'webhooks' | 'queue'
 const eventLabels: Record<string, string> = {
   'message.received': 'Mensagem recebida', 'message.sent': 'Mensagem enviada',
   'message.updated': 'Mensagem editada', 'message.deleted': 'Mensagem apagada',
-  'message.reaction': 'Reação', 'message.receipt': 'Confirmação de leitura',
+  'message.reaction': 'Reação', 'message.receipt': 'Recibo de mensagem',
   'instance.status': 'Conexão alterada', 'presence.updated': 'Presença atualizada',
   'group.updated': 'Grupo atualizado', 'status.received': 'Status recebido', 'status.sent': 'Status enviado',
 }
@@ -27,6 +27,19 @@ function dateTime(value: string) {
 function value(data: Record<string, unknown>, key: string) {
   const current = data[key]
   return typeof current === 'string' ? current : ''
+}
+
+function eventLabel(item: ActivityEvent) {
+  if (item.event === 'message.receipt') {
+    const type = value(item.data, 'type')
+    if (item.data.fromMe === true || type === 'sender' || type === 'read-self' || type === 'played-self') return 'Recibo do remetente'
+    if (item.data.deliveryConfirmed === true) {
+      if (type === 'read') return 'Confirmação de leitura'
+      if (type === 'played') return 'Confirmação de reprodução'
+      return 'Confirmação de entrega'
+    }
+  }
+  return eventLabels[item.event] ?? item.event
 }
 
 function eventDescription(item: ActivityEvent) {
@@ -179,7 +192,7 @@ export function ActivityModal({ instance, canOperate, onClose }: { instance: Ins
           <div className="activityList">
             {view === 'events' ? (items as ActivityEvent[]).map((item) => <article className="activityItem" key={item.id}>
               <span className={`activityIcon ${item.event.startsWith('message.') ? 'message' : 'system'}`}>{item.event.startsWith('message.') ? '↗' : '•'}</span>
-              <div className="activityContent"><div className="activityItemHead"><strong>{eventLabels[item.event] ?? item.event}</strong><time>{dateTime(item.timestamp)}</time></div>
+              <div className="activityContent"><div className="activityItemHead"><strong>{eventLabel(item)}</strong><time>{dateTime(item.timestamp)}</time></div>
                 <p>{eventDescription(item)}</p><div className="activityMeta"><code>{item.event}</code><span>{item.id}</span></div>
                 <details><summary>Ver payload</summary><pre>{JSON.stringify(item.data, null, 2)}</pre></details>
               </div>

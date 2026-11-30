@@ -134,7 +134,7 @@ func TestDefaultAlertIntegrationsUseEmptyInstanceLists(t *testing.T) {
 	}
 }
 
-func TestMessageStatusUsesLatestReceipt(t *testing.T) {
+func TestMessageStatusRequiresRecipientReceipt(t *testing.T) {
 	store, err := Open(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -144,14 +144,39 @@ func TestMessageStatusUsesLatestReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, _ = store.SaveActivityEvent(context.Background(), "evt-sent", instance.ID, "message.sent", "2026-09-17T10:00:00Z", map[string]any{"id": "MSG-1", "chat": "5511999999999@s.whatsapp.net"})
-	_, _ = store.SaveActivityEvent(context.Background(), "evt-delivered", instance.ID, "message.receipt", "2026-09-17T10:01:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": "5511999999999@s.whatsapp.net", "type": ""})
-	_, _ = store.SaveActivityEvent(context.Background(), "evt-read", instance.ID, "message.receipt", "2026-09-17T10:02:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": "5511999999999@s.whatsapp.net", "type": "read"})
-	status, err := store.GetMessageStatus(context.Background(), instance.ID, "MSG-1")
-	if err != nil || status.Status != "read" || status.Chat == "" {
-		t.Fatalf("unexpected status: %#v err=%v", status, err)
+	ctx := context.Background()
+	const chat = "5511999999999@s.whatsapp.net"
+	save := func(id, event, timestamp string, data map[string]any) {
+		t.Helper()
+		if inserted, err := store.SaveActivityEvent(ctx, id, instance.ID, event, timestamp, data); err != nil || !inserted {
+			t.Fatalf("save %s: inserted=%v, err=%v", id, inserted, err)
+		}
 	}
-	if _, err := store.GetMessageStatus(context.Background(), instance.ID, "missing"); err != ErrMessageStatusMissing {
+	check := func(want string, confirmed bool) {
+		t.Helper()
+		status, err := store.GetMessageStatus(ctx, instance.ID, "MSG-1")
+		if err != nil || status.Status != want || status.Chat != chat || status.DeliveryConfirmed != confirmed {
+			t.Fatalf("unexpected status: %#v err=%v", status, err)
+		}
+		items, _, err := store.ListChatMessages(ctx, instance.ID, chat, 1, 10)
+		if err != nil || len(items) != 1 || items[0].DeliveryStatus != want {
+			t.Fatalf("unexpected inbox status: %#v err=%v", items, err)
+		}
+	}
+	save("evt-sent", "message.sent", "2026-09-17T10:00:00Z", map[string]any{"id": "MSG-1", "chat": chat, "fromMe": true, "type": "audio"})
+	save("evt-legacy", "message.receipt", "2026-09-17T10:01:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": ""})
+	save("evt-sender", "message.receipt", "2026-09-17T10:02:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": "sender"})
+	save("evt-unrelated", "message.receipt", "2026-09-17T10:03:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": "300@lid", "type": "read", "deliveryConfirmed": true})
+	check("sent", false)
+	save("evt-retry", "message.receipt", "2026-09-17T10:04:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": "retry"})
+	check("retry", false)
+	save("evt-delivered", "message.receipt", "2026-09-17T10:05:00Z", map[string]any{"ids": []string{"MSG-1", "MSG-2"}, "chat": "200@lid", "chatAlt": chat, "type": "", "deliveryConfirmed": true})
+	check("delivered", true)
+	save("evt-read", "message.receipt", "2026-09-17T10:06:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": "read", "deliveryConfirmed": true})
+	save("evt-later-self", "message.receipt", "2026-09-17T10:08:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": "played-self", "fromMe": true})
+	save("evt-later-delivered", "message.receipt", "2026-09-17T10:07:00Z", map[string]any{"ids": []string{"MSG-1"}, "chat": chat, "type": "", "deliveryConfirmed": true})
+	check("read", true)
+	if _, err := store.GetMessageStatus(ctx, instance.ID, "missing"); err != ErrMessageStatusMissing {
 		t.Fatalf("unexpected missing error: %v", err)
 	}
 }

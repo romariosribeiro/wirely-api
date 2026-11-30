@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
@@ -62,5 +63,39 @@ func TestEditedMessageTextUnwrapsGroupMention(t *testing.T) {
 	event := incomingMessageEvent("instance-1", message)
 	if event.Event != "message.updated" || event.Data["text"] != "Updated message" {
 		t.Fatalf("unexpected edited message: %#v", event)
+	}
+}
+
+func TestReceiptDeliveryRequiresRecipient(t *testing.T) {
+	own := types.NewJID("5511999999999", types.DefaultUserServer)
+	ownLID := types.NewJID("100", types.HiddenUserServer)
+	recipient := types.NewJID("5511888888888", types.DefaultUserServer)
+	recipientLID := types.NewJID("200", types.HiddenUserServer)
+	group := types.NewJID("1203631", types.GroupServer)
+	device := &store.Device{ID: &own, LID: ownLID}
+	for _, test := range []struct {
+		name      string
+		source    types.MessageSource
+		typ       types.ReceiptType
+		fromMe    bool
+		confirmed bool
+	}{
+		{"sender receipt", types.MessageSource{Chat: recipient, Sender: recipient}, types.ReceiptTypeSender, true, false},
+		{"own grouped receipt", types.MessageSource{Chat: group, Sender: ownLID, IsGroup: true}, types.ReceiptTypeDelivered, true, false},
+		{"own linked device", types.MessageSource{Chat: recipient, Sender: own, IsFromMe: true}, types.ReceiptTypePlayed, true, false},
+		{"recipient delivery", types.MessageSource{Chat: recipientLID, Sender: recipientLID, SenderAlt: recipient}, types.ReceiptTypeDelivered, false, true},
+		{"group participant read", types.MessageSource{Chat: group, Sender: recipient, IsGroup: true}, types.ReceiptTypeRead, false, true},
+		{"group without participant", types.MessageSource{Chat: group, IsGroup: true}, types.ReceiptTypeDelivered, false, false},
+		{"retry", types.MessageSource{Chat: recipient, Sender: recipient}, types.ReceiptTypeRetry, false, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			event := receiptEvent("instance-1", &events.Receipt{MessageSource: test.source, Type: test.typ}, device)
+			if event.Data["fromMe"] != test.fromMe || event.Data["deliveryConfirmed"] != test.confirmed {
+				t.Fatalf("unexpected receipt fields: %#v", event.Data)
+			}
+			if test.name == "recipient delivery" && event.Data["chatAlt"] != recipient.String() {
+				t.Fatalf("missing alternate recipient: %#v", event.Data)
+			}
+		})
 	}
 }

@@ -25,13 +25,6 @@ type ActivityEvent struct {
 	Data       map[string]any `json:"data"`
 }
 
-type MessageStatus struct {
-	MessageID string `json:"messageId"`
-	Status    string `json:"status"`
-	Chat      string `json:"chat,omitempty"`
-	UpdatedAt string `json:"updatedAt"`
-}
-
 type WebhookDelivery struct {
 	ID         int64  `json:"id"`
 	EventID    string `json:"eventId"`
@@ -115,51 +108,6 @@ FROM activity_events WHERE instance_id = ? AND id = ?`, instanceID, eventID).Sca
 		return ActivityEvent{}, fmt.Errorf("decode activity event: %w", err)
 	}
 	return item, nil
-}
-
-func (s *Store) GetMessageStatus(ctx context.Context, instanceID, messageID string) (MessageStatus, error) {
-	var occurredAt int64
-	var raw string
-	err := s.db.QueryRowContext(ctx, `
-SELECT a.occurred_at, a.data_json
-FROM activity_events AS a, json_each(a.data_json, '$.ids') AS receipt_id
-WHERE a.instance_id = ? AND a.event = 'message.receipt' AND receipt_id.value = ?
-ORDER BY a.occurred_at DESC, a.created_at DESC LIMIT 1`, instanceID, messageID).Scan(&occurredAt, &raw)
-	if err == nil {
-		var data struct {
-			Chat string `json:"chat"`
-			Type string `json:"type"`
-		}
-		if decodeErr := json.Unmarshal([]byte(raw), &data); decodeErr != nil {
-			return MessageStatus{}, fmt.Errorf("decode message receipt: %w", decodeErr)
-		}
-		status := strings.TrimSpace(data.Type)
-		if status == "" || status == "sender" {
-			status = "delivered"
-		}
-		return MessageStatus{MessageID: messageID, Status: status, Chat: data.Chat, UpdatedAt: time.UnixMilli(occurredAt).UTC().Format(time.RFC3339Nano)}, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
-		return MessageStatus{}, fmt.Errorf("get message receipt: %w", err)
-	}
-
-	err = s.db.QueryRowContext(ctx, `
-SELECT occurred_at, data_json FROM activity_events
-WHERE instance_id = ? AND event IN ('message.sent', 'message.updated', 'message.deleted') AND dedupe_key = ?
-ORDER BY occurred_at DESC, created_at DESC LIMIT 1`, instanceID, messageID).Scan(&occurredAt, &raw)
-	if errors.Is(err, sql.ErrNoRows) {
-		return MessageStatus{}, ErrMessageStatusMissing
-	}
-	if err != nil {
-		return MessageStatus{}, fmt.Errorf("get sent message status: %w", err)
-	}
-	var data struct {
-		Chat string `json:"chat"`
-	}
-	if err := json.Unmarshal([]byte(raw), &data); err != nil {
-		return MessageStatus{}, fmt.Errorf("decode sent message status: %w", err)
-	}
-	return MessageStatus{MessageID: messageID, Status: "sent", Chat: data.Chat, UpdatedAt: time.UnixMilli(occurredAt).UTC().Format(time.RFC3339Nano)}, nil
 }
 
 func (s *Store) ListActivityEvents(ctx context.Context, instanceID, category string, page, pageSize int) ([]ActivityEvent, int, error) {

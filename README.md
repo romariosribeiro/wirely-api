@@ -228,8 +228,13 @@ Message and chat actions use the same instance Bearer token:
 | Disappearing messages | `PUT /api/chats/disappearing` | `chat` and `duration`: `off`, `24h`, `7d`, or `90d` |
 
 `chat` accepts an international phone number without `+` or a WhatsApp chat
-JID. Message status is resolved from the latest persisted WhatsApp receipt and
-is isolated to the instance authenticated by the Bearer token.
+JID. The message status route is scoped to the instance authenticated by the
+Bearer token. A successful send starts as `sent` with `deliveryConfirmed: false`.
+The field becomes `true` with a verified delivery, read, or playback receipt
+from the recipient. For groups, it represents confirmation from at least one
+participant. Sender devices and older receipts with unverified origin leave
+delivery unconfirmed. New `message.receipt` events include `fromMe` and
+`deliveryConfirmed` for webhook and SSE consumers.
 
 To delete a chat from the connected WhatsApp account:
 
