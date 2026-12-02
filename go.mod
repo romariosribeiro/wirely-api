@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/pion/opus v0.1.0
 	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
-	go.mau.fi/whatsmeow v0.0.0-20261127144454-3fe87b230cba
+	go.mau.fi/whatsmeow v0.0.0-20261130232652-189ca997a8a8
 	golang.org/x/net v0.62.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.36.0

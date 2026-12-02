@@ -5,6 +5,11 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.17] - 2026-12-02
+
+- Update whatsmeow from `3fe87b230cba` to `189ca997a8a8`.
+- Improve handling of unencrypted files and thumbnails and support group history bundle downloads in the engine.
+
 ## [0.18.16] - 2026-11-30
 
 - Generate WhatsApp waveforms from the actual audio in Ogg/Opus voice notes.
@@ -305,7 +310,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.16...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.17...HEAD
+[0.18.17]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.17
 [0.18.16]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.16
 [0.18.15]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.15
 [0.18.14]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.14
