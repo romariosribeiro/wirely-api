@@ -1016,7 +1016,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.17</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.18</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">
@@ -1167,6 +1167,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
             <article><strong>Tipos suportados</strong><span>Texto, imagem, vídeo, áudio, documento, figurinha, localização, contato e reação.</span></article>
             <article><strong>Armazenamento seguro</strong><span>Arquivos isolados por instância, privados e limitados a 100 MB.</span></article>
             <article><strong>Arquivo original</strong><span>Use <code>GET /api/messages/{'{messageID}'}/media</code>.</span></article>
+            <article><strong>Miniatura</strong><span>Use <code>data.thumbnail.downloadUrl</code> quando o evento incluir esse campo.</span></article>
             <article><strong>Resposta Base64</strong><span>Adicione <code>?format=base64</code> para receber JSON.</span></article>
           </div>
           <div className="docsEndpointNote"><strong>Evento message.received</strong><span>Quando <code>media.available</code> for verdadeiro, use <code>media.downloadUrl</code> com o Bearer Token da mesma instância.</span></div>

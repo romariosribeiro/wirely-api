@@ -396,6 +396,7 @@ func (m *Manager) Delete(id string) error {
 
 	if current != nil {
 		current.mu.Lock()
+		current.retired = true
 		current.reconnectAllowed = false
 		current.mu.Unlock()
 		current.cancel()
@@ -681,6 +682,10 @@ func (m *Manager) handleEvent(current *session, event any) {
 		current.mu.RUnlock()
 		if (settings.IgnoreGroups && value.Info.IsGroup) ||
 			(settings.IgnoreStatus && value.Info.Chat == types.StatusBroadcastJID) {
+			return
+		}
+		if bundle := value.Message.GetMessageHistoryBundle(); bundle != nil {
+			go m.handleGroupHistoryBundle(current, value.Info, bundle)
 			return
 		}
 		if settings.ReadMessages && !value.Info.IsFromMe {

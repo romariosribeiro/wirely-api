@@ -21,6 +21,7 @@ type fakeReceivedMediaProvider struct {
 	err        error
 	instanceID string
 	messageID  string
+	groupJID   string
 }
 
 func (provider *fakeReceivedMediaProvider) OpenReceivedMedia(_ context.Context, instanceID, messageID string) (engine.ReceivedMedia, error) {
@@ -33,6 +34,60 @@ func (provider *fakeReceivedMediaProvider) OpenReceivedMedia(_ context.Context, 
 		return engine.ReceivedMedia{}, err
 	}
 	return engine.ReceivedMedia{File: file, Kind: "image", MIMEType: "image/png", FileName: "foto segura.png", Size: 7, SavedAt: time.Now()}, nil
+}
+
+func (provider *fakeReceivedMediaProvider) OpenMessageThumbnail(ctx context.Context, instanceID, messageID string) (engine.ReceivedMedia, error) {
+	media, err := provider.OpenReceivedMedia(ctx, instanceID, messageID)
+	media.Kind = "thumbnail"
+	return media, err
+}
+
+func (provider *fakeReceivedMediaProvider) OpenGroupHistoryBundle(ctx context.Context, instanceID, groupJID, messageID string) (engine.ReceivedMedia, error) {
+	provider.groupJID = groupJID
+	media, err := provider.OpenReceivedMedia(ctx, instanceID, messageID)
+	media.Kind = "group-history"
+	media.MIMEType = "application/octet-stream"
+	media.FileName = "group-history.zlib"
+	return media, err
+}
+
+func TestDownloadReceivedAttachmentRoutes(t *testing.T) {
+	store := testStore(t)
+	instance, err := store.CreateInstance(context.Background(), "Received attachments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "attachment.bin")
+	if err := os.WriteFile(path, []byte("content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	provider := &fakeReceivedMediaProvider{path: path}
+	app := New(Dependencies{Store: store, ReceivedMedia: provider})
+	for _, test := range []struct{ route, group, kind string }{
+		{"/api/messages/MSG-1/thumbnail", "", "thumbnail"},
+		{"/api/groups/123@g.us/history/MSG-1", "123@g.us", "group-history"},
+	} {
+		t.Run(test.kind, func(t *testing.T) {
+			unauthorized := httptest.NewRecorder()
+			app.Handler().ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, test.route, nil))
+			if unauthorized.Code != http.StatusUnauthorized {
+				t.Fatalf("expected 401, got %d", unauthorized.Code)
+			}
+			request := httptest.NewRequest(http.MethodGet, test.route+"?format=base64", nil)
+			request.Header.Set("Authorization", "Bearer "+instance.APIToken)
+			response := httptest.NewRecorder()
+			app.Handler().ServeHTTP(response, request)
+			var payload struct {
+				Kind string `json:"type"`
+				Data []byte `json:"data"`
+			}
+			err := json.Unmarshal(response.Body.Bytes(), &payload)
+			if response.Code != http.StatusOK || err != nil || payload.Kind != test.kind || string(payload.Data) != "content" ||
+				provider.instanceID != instance.ID || provider.groupJID != test.group || provider.messageID != "MSG-1" {
+				t.Fatalf("unexpected attachment response: %d %s", response.Code, response.Body.String())
+			}
+		})
+	}
 }
 
 func TestDownloadReceivedMediaAsFileAndBase64(t *testing.T) {

@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
@@ -102,6 +104,88 @@ func TestOpenReceivedMediaIsScopedByInstance(t *testing.T) {
 	}
 	if strings.Contains(contentPath, "instance-a") || strings.Contains(contentPath, "message-1") {
 		t.Fatalf("raw identifiers leaked into storage path: %s", contentPath)
+	}
+}
+
+func TestReceivedThumbnailUsesSeparateStorage(t *testing.T) {
+	manager := &Manager{dataDirectory: t.TempDir(), mediaDownloads: make(chan struct{}, 1)}
+	current := &session{id: "instance-a"}
+	message := &events.Message{
+		Info: types.MessageInfo{ID: "MSG-1"},
+		Message: &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+			Text: proto.String("https://example.org"), JPEGThumbnail: []byte{0xff, 0xd8, 0xff, 0xdb},
+		}},
+	}
+	event := manager.prepareIncomingMessage(current, message)
+	thumbnail, ok := event.Data["thumbnail"].(map[string]any)
+	if !ok || thumbnail["downloadUrl"] != "/api/messages/MSG-1/thumbnail" {
+		t.Fatalf("unexpected event data: %#v", event.Data)
+	}
+	media, err := manager.OpenMessageThumbnail(context.Background(), current.id, "MSG-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer media.File.Close()
+	if media.MIMEType != "image/jpeg" || media.Size != 4 {
+		t.Fatalf("unexpected thumbnail metadata: %#v", media)
+	}
+	if _, err := manager.OpenReceivedMedia(context.Background(), current.id, "MSG-1"); !errors.Is(err, ErrReceivedMediaNotFound) {
+		t.Fatalf("original media should not resolve to thumbnail: %v", err)
+	}
+	if _, err := manager.OpenMessageThumbnail(context.Background(), "instance-b", "MSG-1"); !errors.Is(err, ErrReceivedMediaNotFound) {
+		t.Fatalf("thumbnail escaped instance scope: %v", err)
+	}
+	message.IsViewOnce = true
+	if event := manager.prepareIncomingMessage(current, message); event.Data["thumbnail"] != nil {
+		t.Fatal("view-once event should not publish a thumbnail")
+	}
+}
+
+func TestGroupHistoryBundleIsScopedByInstanceAndGroup(t *testing.T) {
+	manager := &Manager{dataDirectory: t.TempDir(), mediaDownloads: make(chan struct{}, 1)}
+	ownJID := types.NewJID("5511999999999", types.DefaultUserServer)
+	ownLID := types.NewJID("123456", types.HiddenUserServer)
+	current := &session{id: "instance-a", client: whatsmeow.NewClient(&store.Device{ID: &ownJID, LID: ownLID}, nil)}
+	ctx := context.Background()
+	const group = "123@g.us"
+	_, err := manager.cacheReceivedFile(ctx, current, groupHistoryStorageID(group, "MSG-1"), receivedMediaMetadata{
+		MessageID: "MSG-1", Kind: "group-history", MIMEType: "application/octet-stream", FileName: "history.zlib",
+	}, MaxReceivedMediaBytes, func(_ context.Context, file *os.File) error {
+		_, err := file.WriteString("bundle")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	media, err := manager.OpenGroupHistoryBundle(ctx, current.id, group, "MSG-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer media.File.Close()
+	if media.Kind != "group-history" || media.Size != 6 {
+		t.Fatalf("unexpected group history bundle: %#v", media)
+	}
+	for _, scope := range [][2]string{{current.id, "456@g.us"}, {"instance-b", group}, {current.id, "123@s.whatsapp.net"}} {
+		if _, err := manager.OpenGroupHistoryBundle(ctx, scope[0], scope[1], "MSG-1"); !errors.Is(err, ErrReceivedMediaNotFound) {
+			t.Fatalf("bundle escaped requested scope %v: %v", scope, err)
+		}
+	}
+	received := make(chan Event, 2)
+	manager.SetEventHandler(func(event Event) { received <- event })
+	info := types.MessageInfo{ID: "MSG-1", MessageSource: types.MessageSource{Chat: types.NewJID("123", types.GroupServer), IsGroup: true}}
+	bundle := &waE2E.MessageHistoryBundle{MessageHistoryMetadata: &waE2E.MessageHistoryMetadata{
+		HistoryReceivers: []string{"654321@lid"}, MessageCount: proto.Int64(3),
+	}}
+	manager.handleGroupHistoryBundle(current, info, bundle)
+	bundle.MessageHistoryMetadata.HistoryReceivers = []string{"123456:3@lid"}
+	manager.handleGroupHistoryBundle(current, info, bundle)
+	select {
+	case event := <-received:
+		if event.Event != "history.sync" || event.Data["available"] != true || event.Data["downloadUrl"] != "/api/groups/123@g.us/history/MSG-1" {
+			t.Fatalf("unexpected history event: %#v", event)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("history event was not emitted for the intended account")
 	}
 }
 

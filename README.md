@@ -880,6 +880,43 @@ Job states are `queued`, `processing`, `retrying`, `delivered`, and `dead`.
 The test event is named `webhook.test` and is delivered even when the webhook's
 event filters are narrower, provided the webhook itself is enabled.
 
+### Download message thumbnails
+
+When WhatsApp supplies a thumbnail for a message, the message event includes
+`data.thumbnail` with `mimetype`, `size`, and `downloadUrl`. Use the same instance
+Bearer token to download it:
+
+```bash
+curl --fail 'http://localhost:8080/api/messages/3EB0ABC/thumbnail' \
+  -H 'Authorization: Bearer wly_your_token' \
+  --output thumbnail
+```
+
+The `messageID` comes from `data.id`. The default response is the image file.
+Use `?format=base64` for JSON with the image bytes in `data`. A missing or expired
+thumbnail returns `404`. Thumbnails for view-once messages are excluded.
+
+### Download a shared group history bundle
+
+WhatsApp may send a bundle of recent messages when the instance joins a group
+with history sharing enabled. Subscribe to `HISTORY_SYNC` for webhooks or
+`history.sync` on SSE. When the event has `data.type` set to
+`GROUP_HISTORY_BUNDLE` and `data.available` is `true`, use `data.downloadUrl` or
+build the route with `data.groupJid` and `data.messageId`:
+
+```bash
+curl --fail 'http://localhost:8080/api/groups/120363012345678901@g.us/history/3EB0ABC' \
+  -H 'Authorization: Bearer wly_your_token' \
+  --output group-history.zlib
+```
+
+The file contains a zlib-compressed WhatsApp `GroupHistory` protobuf. With
+`?format=base64`, the JSON `data` field contains those same compressed bytes.
+The bundle is available only to the instance that received it, and missing or
+expired bundles return `404`. The local inbox continues to show the messages
+it has recorded individually. Both new routes use the received-media retention
+policy. The limits are 2 MiB per thumbnail and 100 MiB per bundle.
+
 ## Conversations and contacts
 
 The **Conversas** button opens an administrator-only inbox for an instance. The

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"mime"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -69,6 +70,11 @@ func (m *Manager) prepareIncomingMessage(current *session, message *events.Messa
 		}
 	}
 	addStructuredMessageMetadata(event.Data, message.Message)
+	if !message.IsViewOnce {
+		if thumbnail := m.cacheMessageThumbnail(current, message); thumbnail != nil {
+			event.Data["thumbnail"] = thumbnail
+		}
+	}
 	media, ok := incomingMediaFromMessage(message.Message)
 	if !ok {
 		return event
@@ -101,11 +107,13 @@ func (m *Manager) prepareIncomingMessage(current *session, message *events.Messa
 		metadata["error"] = fmt.Sprintf("media exceeds the %d MB receive limit", MaxReceivedMediaBytes>>20)
 		return event
 	}
-	m.mediaDownloads <- struct{}{}
-	defer func() { <-m.mediaDownloads }()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	stored, err := m.cacheReceivedMedia(ctx, current, messageID, media)
+	stored, err := m.cacheReceivedFile(ctx, current, messageID, receivedMediaMetadata{
+		MessageID: messageID, Kind: media.kind, MIMEType: media.mimeType, FileName: media.fileName,
+	}, MaxReceivedMediaBytes, func(ctx context.Context, file *os.File) error {
+		return current.client.DownloadToFile(ctx, media.download, file)
+	})
 	if err != nil {
 		metadata["error"] = "media download failed"
 		return event
@@ -170,16 +178,26 @@ func addStructuredMessageMetadata(data map[string]any, message *waE2E.Message) {
 	}
 }
 
-func (m *Manager) cacheReceivedMedia(ctx context.Context, current *session, messageID string, media incomingMedia) (receivedMediaMetadata, error) {
-	contentPath, metadataPath := m.receivedMediaPaths(current.id, messageID)
-	if stored, err := readReceivedMediaMetadata(metadataPath); err == nil {
-		if info, statErr := os.Stat(contentPath); statErr == nil && info.Mode().IsRegular() {
-			stored.Size = info.Size()
-			return stored, nil
-		}
+func (m *Manager) cacheReceivedFile(ctx context.Context, current *session, storageID string, metadata receivedMediaMetadata, maxBytes int64, write func(context.Context, *os.File) error) (receivedMediaMetadata, error) {
+	select {
+	case m.mediaDownloads <- struct{}{}:
+		defer func() { <-m.mediaDownloads }()
+	case <-ctx.Done():
+		return receivedMediaMetadata{}, ctx.Err()
+	}
+	contentPath, metadataPath := m.receivedMediaPaths(current.id, storageID)
+	if stored, ok := cachedReceivedMedia(contentPath, metadataPath); ok {
+		return stored, nil
 	}
 	directory := filepath.Dir(contentPath)
-	if err := os.MkdirAll(directory, 0o700); err != nil {
+	current.mu.RLock()
+	if current.retired {
+		current.mu.RUnlock()
+		return receivedMediaMetadata{}, ErrReceivedMediaNotFound
+	}
+	err := os.MkdirAll(directory, 0o700)
+	current.mu.RUnlock()
+	if err != nil {
 		return receivedMediaMetadata{}, fmt.Errorf("create received media directory: %w", err)
 	}
 	temporary, err := os.CreateTemp(directory, ".download-*")
@@ -188,50 +206,84 @@ func (m *Manager) cacheReceivedMedia(ctx context.Context, current *session, mess
 	}
 	temporaryName := temporary.Name()
 	defer os.Remove(temporaryName)
-	if err := current.client.DownloadToFile(ctx, media.download, temporary); err != nil {
-		_ = temporary.Close()
+	defer temporary.Close()
+	if err := write(ctx, temporary); err != nil {
 		return receivedMediaMetadata{}, fmt.Errorf("download received media: %w", err)
 	}
 	info, err := temporary.Stat()
 	if err != nil {
-		_ = temporary.Close()
 		return receivedMediaMetadata{}, fmt.Errorf("inspect received media: %w", err)
 	}
-	if info.Size() > MaxReceivedMediaBytes {
-		_ = temporary.Close()
-		return receivedMediaMetadata{}, fmt.Errorf("received media exceeds %d MB", MaxReceivedMediaBytes>>20)
+	if info.Size() > maxBytes {
+		return receivedMediaMetadata{}, fmt.Errorf("received media exceeds %d bytes", maxBytes)
 	}
-	if err := temporary.Chmod(0o600); err != nil {
-		_ = temporary.Close()
-		return receivedMediaMetadata{}, err
+	if metadata.Kind == "thumbnail" {
+		var header [512]byte
+		n, _ := temporary.ReadAt(header[:], 0)
+		metadata.MIMEType = http.DetectContentType(header[:n])
+		switch metadata.MIMEType {
+		case "image/jpeg", "image/png", "image/webp":
+			metadata.FileName = "thumbnail-" + strings.TrimPrefix(receivedMediaFileName(metadata.MessageID, "", metadata.MIMEType), "media-")
+		default:
+			return receivedMediaMetadata{}, errors.New("unsupported thumbnail content type")
+		}
 	}
 	if err := temporary.Close(); err != nil {
 		return receivedMediaMetadata{}, err
 	}
-	if err := os.Rename(temporaryName, contentPath); err != nil {
-		return receivedMediaMetadata{}, fmt.Errorf("commit received media: %w", err)
-	}
-	stored := receivedMediaMetadata{MessageID: messageID, Kind: media.kind, MIMEType: media.mimeType, FileName: media.fileName, Size: info.Size(), SavedAt: time.Now().UTC().Format(time.RFC3339)}
-	raw, err := json.Marshal(stored)
+	metadata.Size = info.Size()
+	metadata.SavedAt = time.Now().UTC().Format(time.RFC3339)
+	metadataFile, err := os.CreateTemp(directory, ".download-*")
 	if err != nil {
 		return receivedMediaMetadata{}, err
 	}
-	metadataTemp := metadataPath + ".tmp"
-	if err := os.WriteFile(metadataTemp, raw, 0o600); err != nil {
+	defer os.Remove(metadataFile.Name())
+	defer metadataFile.Close()
+	if err := json.NewEncoder(metadataFile).Encode(metadata); err != nil {
 		return receivedMediaMetadata{}, fmt.Errorf("write received media metadata: %w", err)
 	}
-	if err := os.Rename(metadataTemp, metadataPath); err != nil {
-		_ = os.Remove(metadataTemp)
+	if err := metadataFile.Close(); err != nil {
+		return receivedMediaMetadata{}, err
+	}
+	current.mu.Lock()
+	defer current.mu.Unlock()
+	if current.retired {
+		return receivedMediaMetadata{}, ErrReceivedMediaNotFound
+	}
+	if stored, ok := cachedReceivedMedia(contentPath, metadataPath); ok {
+		return stored, nil
+	}
+	if err := os.Rename(temporaryName, contentPath); err != nil {
+		return receivedMediaMetadata{}, fmt.Errorf("commit received media: %w", err)
+	}
+	if err := os.Rename(metadataFile.Name(), metadataPath); err != nil {
 		return receivedMediaMetadata{}, fmt.Errorf("commit received media metadata: %w", err)
 	}
-	return stored, nil
+	return metadata, nil
+}
+
+func cachedReceivedMedia(contentPath, metadataPath string) (receivedMediaMetadata, bool) {
+	metadata, err := readReceivedMediaMetadata(metadataPath)
+	if err != nil {
+		return receivedMediaMetadata{}, false
+	}
+	info, err := os.Stat(contentPath)
+	if err != nil || !info.Mode().IsRegular() {
+		return receivedMediaMetadata{}, false
+	}
+	metadata.Size = info.Size()
+	return metadata, true
 }
 
 func (m *Manager) OpenReceivedMedia(_ context.Context, instanceID, messageID string) (ReceivedMedia, error) {
-	if strings.TrimSpace(instanceID) == "" || strings.TrimSpace(messageID) == "" {
+	return m.openReceivedFile(instanceID, messageID, messageID)
+}
+
+func (m *Manager) openReceivedFile(instanceID, storageID, messageID string) (ReceivedMedia, error) {
+	if strings.TrimSpace(instanceID) == "" || strings.TrimSpace(messageID) == "" || strings.ContainsRune(messageID, '\x00') {
 		return ReceivedMedia{}, ErrReceivedMediaNotFound
 	}
-	contentPath, metadataPath := m.receivedMediaPaths(instanceID, messageID)
+	contentPath, metadataPath := m.receivedMediaPaths(instanceID, storageID)
 	metadata, err := readReceivedMediaMetadata(metadataPath)
 	if err != nil || metadata.MessageID != messageID {
 		return ReceivedMedia{}, ErrReceivedMediaNotFound

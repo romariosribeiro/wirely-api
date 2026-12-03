@@ -67,6 +67,7 @@ func TestOpenAPISpec(t *testing.T) {
 			t.Fatalf("unexpected OpenAPI version %q", spec.OpenAPI)
 		}
 		for _, endpoint := range []string{"/api/send/text", "/api/send/media", "/api/send/location", "/api/send/contact", "/api/send/poll", "/api/send/reaction", "/api/messages/{messageID}/media",
+			"/api/messages/{messageID}/thumbnail", "/api/groups/{groupJID}/history/{messageID}",
 			"/api/send/location/live", "/api/messages/forward", "/api/chats/disappearing", "/api/presence", "/api/presence/subscribe", "/api/presence/{phone}", "/api/events", "/api/status/text", "/api/status/media",
 			"/api/messages/delete", "/api/messages/edit", "/api/messages/read", "/api/messages/{messageID}/status", "/api/chats/delete", "/api/chats/archive", "/api/chats/mute", "/api/chats/pin", "/api/chats/unpin",
 			"/api/newsletters", "/api/newsletters/info", "/api/newsletters/invite", "/api/newsletters/messages", "/api/newsletters/subscribe",

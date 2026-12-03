@@ -129,6 +129,8 @@ type ChatMessageSender interface {
 
 type ReceivedMediaProvider interface {
 	OpenReceivedMedia(context.Context, string, string) (engine.ReceivedMedia, error)
+	OpenMessageThumbnail(context.Context, string, string) (engine.ReceivedMedia, error)
+	OpenGroupHistoryBundle(context.Context, string, string, string) (engine.ReceivedMedia, error)
 }
 
 type MessageForwarder interface {
@@ -343,6 +345,7 @@ func New(dependencies Dependencies) *Server {
 	mux.HandleFunc("POST /api/status/text", server.publicSendStatusText)
 	mux.HandleFunc("POST /api/status/media", server.publicSendStatusMedia)
 	mux.HandleFunc("GET /api/messages/{messageID}/media", server.publicDownloadReceivedMedia)
+	mux.HandleFunc("GET /api/messages/{messageID}/thumbnail", server.publicDownloadMessageThumbnail)
 	mux.HandleFunc("POST /api/messages/delete", server.publicDeleteMessage)
 	mux.HandleFunc("POST /api/messages/edit", server.publicEditMessage)
 	mux.HandleFunc("POST /api/messages/read", server.publicMarkMessagesRead)
@@ -402,6 +405,7 @@ func New(dependencies Dependencies) *Server {
 	mux.HandleFunc("GET /api/groups/{groupJID}/join-requests", server.publicListGroupJoinRequests)
 	mux.HandleFunc("POST /api/groups/{groupJID}/join-requests", server.publicUpdateGroupJoinRequests)
 	mux.HandleFunc("GET /api/groups/{groupJID}", server.publicGetGroup)
+	mux.HandleFunc("GET /api/groups/{groupJID}/history/{messageID}", server.publicDownloadGroupHistoryBundle)
 	mux.HandleFunc("PATCH /api/groups/{groupJID}", server.publicSetGroupName)
 	mux.HandleFunc("POST /api/groups/{groupJID}/participants", server.publicUpdateGroupParticipants)
 	mux.HandleFunc("GET /api/groups/{groupJID}/invite", server.publicGetGroupInvite)

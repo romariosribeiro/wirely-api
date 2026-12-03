@@ -23,7 +23,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.17"
+	spec["info"].(map[string]any)["version"] = "0.18.18"
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -31,6 +31,22 @@ func buildExtendedOpenAPI() []byte {
 	_ = json.Unmarshal([]byte(openAPIAdditionSchemas), &additions)
 	for name, schema := range additions {
 		schemas[name] = schema
+	}
+	paths["/api/messages/{messageID}/thumbnail"] = downloadAttachmentOperation(
+		"Mensagens", "Baixar miniatura da mensagem", "downloadMessageThumbnail",
+		"Baixa uma miniatura recebida com a mensagem. O ID e a URL são enviados em data.id e data.thumbnail.downloadUrl no evento de mensagem. Retorna 404 quando não há miniatura armazenada.",
+		[]string{"image/jpeg", "image/webp", "image/png"}, "MessageID",
+	)
+	paths["/api/groups/{groupJID}/history/{messageID}"] = downloadAttachmentOperation(
+		"Grupos", "Baixar pacote de histórico do grupo", "downloadGroupHistoryBundle",
+		"Baixa um pacote de mensagens recentes compartilhado pelo WhatsApp ao entrar no grupo. No evento history.sync com data.type GROUP_HISTORY_BUNDLE e data.available true, use data.groupJid, data.messageId ou a URL em data.downloadUrl. O pacote contém o protobuf GroupHistory comprimido com zlib e não é importado para o histórico local.",
+		[]string{"application/octet-stream"}, "GroupJID", "HistoryBundleMessageID",
+	)
+	parameters := spec["components"].(map[string]any)["parameters"].(map[string]any)
+	parameters["HistoryBundleMessageID"] = map[string]any{
+		"name": "messageID", "in": "path", "required": true,
+		"description": "ID do pacote informado em data.messageId do evento history.sync.",
+		"schema":      map[string]any{"type": "string", "minLength": 1},
 	}
 
 	addJSONPath(paths, "/api/send/location/live", "post", "Mensagens", "Enviar localização ao vivo (experimental)", "LiveLocationRequest", 201)
@@ -100,6 +116,35 @@ func buildExtendedOpenAPI() []byte {
 		return []byte(openAPISpec)
 	}
 	return data
+}
+
+func downloadAttachmentOperation(tag, summary, operationID, description string, contentTypes []string, parameterRefs ...string) map[string]any {
+	parameters := make([]any, 0, len(parameterRefs)+1)
+	for _, ref := range parameterRefs {
+		parameters = append(parameters, map[string]any{"$ref": "#/components/parameters/" + ref})
+	}
+	parameters = append(parameters, map[string]any{
+		"name": "format", "in": "query", "description": "file retorna os bytes. base64 retorna JSON com o conteúdo no campo data.",
+		"schema": map[string]any{"type": "string", "enum": []string{"file", "base64"}, "default": "file"},
+	})
+	content := map[string]any{
+		"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/ReceivedMediaBase64"}},
+	}
+	for _, contentType := range contentTypes {
+		content[contentType] = map[string]any{"schema": map[string]any{"type": "string", "format": "binary"}}
+	}
+	return map[string]any{"get": map[string]any{
+		"tags": []string{tag}, "summary": summary, "description": description, "operationId": operationID,
+		"security": []any{map[string]any{"BearerAuth": []any{}}}, "parameters": parameters,
+		"responses": map[string]any{
+			"200": map[string]any{"description": "Arquivo ou JSON com o conteúdo em Base64", "content": content},
+			"401": map[string]any{"$ref": "#/components/responses/Unauthorized"},
+			"404": map[string]any{"$ref": "#/components/responses/NotFound"},
+			"422": map[string]any{"$ref": "#/components/responses/InvalidPayload"},
+			"500": map[string]any{"description": "Falha ao abrir o arquivo armazenado"},
+			"503": map[string]any{"description": "Armazenamento indisponível"},
+		},
+	}}
 }
 
 func addSendErrorDocumentation(paths, schemas map[string]any) {

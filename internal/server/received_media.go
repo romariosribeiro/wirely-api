@@ -13,6 +13,18 @@ import (
 )
 
 func (s *Server) publicDownloadReceivedMedia(w http.ResponseWriter, r *http.Request) {
+	s.downloadReceivedFile(w, r, "media")
+}
+
+func (s *Server) publicDownloadMessageThumbnail(w http.ResponseWriter, r *http.Request) {
+	s.downloadReceivedFile(w, r, "thumbnail")
+}
+
+func (s *Server) publicDownloadGroupHistoryBundle(w http.ResponseWriter, r *http.Request) {
+	s.downloadReceivedFile(w, r, "group-history")
+}
+
+func (s *Server) downloadReceivedFile(w http.ResponseWriter, r *http.Request, kind string) {
 	instanceID, ok := s.authenticateInstanceRequest(w, r)
 	if !ok {
 		return
@@ -21,7 +33,17 @@ func (s *Server) publicDownloadReceivedMedia(w http.ResponseWriter, r *http.Requ
 		writeError(w, http.StatusServiceUnavailable, "received media storage is unavailable")
 		return
 	}
-	media, err := s.receivedMedia.OpenReceivedMedia(r.Context(), instanceID, r.PathValue("messageID"))
+	messageID := r.PathValue("messageID")
+	var media engine.ReceivedMedia
+	var err error
+	switch kind {
+	case "thumbnail":
+		media, err = s.receivedMedia.OpenMessageThumbnail(r.Context(), instanceID, messageID)
+	case "group-history":
+		media, err = s.receivedMedia.OpenGroupHistoryBundle(r.Context(), instanceID, r.PathValue("groupJID"), messageID)
+	default:
+		media, err = s.receivedMedia.OpenReceivedMedia(r.Context(), instanceID, messageID)
+	}
 	if errors.Is(err, engine.ErrReceivedMediaNotFound) {
 		writeError(w, http.StatusNotFound, "received media not found")
 		return
@@ -33,12 +55,17 @@ func (s *Server) publicDownloadReceivedMedia(w http.ResponseWriter, r *http.Requ
 	defer media.File.Close()
 	switch r.URL.Query().Get("format") {
 	case "", "file":
+		disposition := "inline"
+		if kind == "group-history" {
+			disposition = "attachment"
+		}
 		w.Header().Set("Content-Type", media.MIMEType)
-		w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": media.FileName}))
+		w.Header().Set("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": media.FileName}))
 		w.Header().Set("Cache-Control", "private, no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		http.ServeContent(w, r, media.FileName, media.SavedAt, media.File)
 	case "base64":
-		writeReceivedMediaBase64(w, r.PathValue("messageID"), media)
+		writeReceivedMediaBase64(w, messageID, media)
 	default:
 		writeError(w, http.StatusUnprocessableEntity, "format must be file or base64")
 	}
