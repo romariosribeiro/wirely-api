@@ -45,10 +45,12 @@ function eventLabel(item: ActivityEvent) {
 }
 
 function eventDescription(item: ActivityEvent) {
-  if (item.event === 'call.log') {
+  if (item.event.startsWith('call.')) {
+    const incoming = item.data.incoming
     const media = value(item.data, 'media')
     const duration = item.data.durationSeconds
     return [
+      incoming === true ? 'Recebida' : incoming === false ? 'Efetuada' : 'Direção indisponível',
       media === 'audio' ? 'Áudio' : media === 'video' ? 'Vídeo' : 'Tipo indisponível',
       typeof duration === 'number' ? `${duration} s` : 'Duração indisponível',
       value(item.data, 'result'),

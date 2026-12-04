@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/romariosribeiro/wirely-api/internal/security"
+	waBinary "go.mau.fi/whatsmeow/binary"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
@@ -207,7 +208,7 @@ func groupEvent(id string, value *events.GroupInfo) Event {
 	return newEvent("group.updated", id, value.Timestamp, data)
 }
 
-func callEvent(id, eventName string, meta types.BasicCallMeta, remotePlatform, remoteVersion, reason string) Event {
+func (current *session) callEvent(eventName string, meta types.BasicCallMeta, node *waBinary.Node, remotePlatform, remoteVersion, reason string) Event {
 	data := map[string]any{
 		"id": meta.CallID, "from": meta.From.ToNonAD().String(),
 		"creator": meta.CallCreator.ToNonAD().String(),
@@ -225,5 +226,13 @@ func callEvent(id, eventName string, meta types.BasicCallMeta, remotePlatform, r
 	if reason != "" {
 		data["reason"] = reason
 	}
-	return newEvent(eventName, id, meta.Timestamp, data)
+	if current.client != nil && current.client.Store != nil {
+		if incoming, known := callIncoming(meta, current.client.Store.GetJID(), current.client.Store.GetLID()); known {
+			data["incoming"] = incoming
+		}
+	}
+	if media := callSignalMedia(node); media != "" {
+		data["media"] = media
+	}
+	return newEvent(eventName, current.id, meta.Timestamp, data)
 }

@@ -722,10 +722,10 @@ func (m *Manager) handleEvent(current *session, event any) {
 			m.emit(event)
 		}
 	case *events.CallOffer:
-		m.emit(callEvent(current.id, "call.offer", value.BasicCallMeta, value.RemotePlatform, value.RemoteVersion, ""))
+		m.emit(current.callEvent("call.offer", value.BasicCallMeta, value.Data, value.RemotePlatform, value.RemoteVersion, ""))
 		m.rejectIncomingCall(current, value.BasicCallMeta)
 	case *events.CallOfferNotice:
-		notice := callEvent(current.id, "call.offer", value.BasicCallMeta, "", "", "")
+		notice := current.callEvent("call.offer", value.BasicCallMeta, value.Data, "", "", "")
 		notice.Data["source"] = "offer_notice"
 		if value.Media == "audio" || value.Media == "video" {
 			notice.Data["media"] = value.Media
@@ -748,11 +748,11 @@ func (m *Manager) handleEvent(current *session, event any) {
 			slog.Warn("unsupported WhatsApp call signal", "instance_id", current.id, "tags", tags)
 		}
 	case *events.CallAccept:
-		m.emit(callEvent(current.id, "call.accept", value.BasicCallMeta, value.RemotePlatform, value.RemoteVersion, ""))
+		m.emit(current.callEvent("call.accept", value.BasicCallMeta, value.Data, value.RemotePlatform, value.RemoteVersion, ""))
 	case *events.CallReject:
-		m.emit(callEvent(current.id, "call.reject", value.BasicCallMeta, "", "", ""))
+		m.emit(current.callEvent("call.reject", value.BasicCallMeta, value.Data, "", "", ""))
 	case *events.CallTerminate:
-		m.emit(callEvent(current.id, "call.terminate", value.BasicCallMeta, "", "", value.Reason))
+		m.emit(current.callEvent("call.terminate", value.BasicCallMeta, value.Data, "", "", value.Reason))
 	case *events.Contact:
 		data := map[string]any{"jid": value.JID.ToNonAD().String(), "fromFullSync": value.FromFullSync}
 		if value.Action != nil {

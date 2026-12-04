@@ -781,6 +781,10 @@ Use `instanceId` and `data.id` to update the same call across signaling and log
 events. A log can arrive before or after `call.accept`, or be the only event
 for that call. The envelope timestamp refers to the record update. A missing
 media type or duration is represented as `null`. An explicit zero remains zero.
+Live call events include `data.incoming` when the call creator identifies the
+direction. An offer or accept can also identify `data.media` when WhatsApp
+includes the negotiated media. A synchronized `call.log` can fill in missing
+fields for the same call later.
 
 Common events:
 

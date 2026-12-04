@@ -5,6 +5,11 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.20] - 2026-12-04
+
+- Report the direction of live calls from the call creator and connected account.
+- Include the media type from WhatsApp call signals when available.
+
 ## [0.18.19] - 2026-12-04
 
 - Publish synchronized call logs with media type, duration, and outcome when provided by WhatsApp.
@@ -320,7 +325,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.19...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.20...HEAD
+[0.18.20]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.20
 [0.18.19]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.19
 [0.18.18]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.18
 [0.18.17]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.17
