@@ -34,7 +34,7 @@ func (target WebhookTarget) Allows(event string) bool {
 		category = "groups"
 	case "history.sync":
 		category = "history"
-	case "call.offer", "call.accept", "call.reject", "call.terminate":
+	case "call.offer", "call.accept", "call.reject", "call.terminate", "call.log":
 		category = "calls"
 	case "label.updated", "label.chat", "label.message":
 		category = "labels"

@@ -2,7 +2,9 @@ package storage
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -60,7 +62,11 @@ func (s *Store) SaveActivityEvent(ctx context.Context, id, instanceID, event, ti
 		occurredAt = time.Now().UTC()
 	}
 	dedupeKey := ""
-	if strings.HasPrefix(event, "message.") || strings.HasPrefix(event, "status.") {
+	if event == "call.log" {
+		// Upstream can replay a call log update. Retain later updates to the same call.
+		digest := sha256.Sum256(raw)
+		dedupeKey = hex.EncodeToString(digest[:])
+	} else if strings.HasPrefix(event, "message.") || strings.HasPrefix(event, "status.") {
 		if value, ok := data["id"].(string); ok {
 			dedupeKey = strings.TrimSpace(value)
 		}
@@ -166,6 +172,8 @@ func activityCondition(category string) (string, error) {
 		return " AND event LIKE 'presence.%'", nil
 	case "groups":
 		return " AND event LIKE 'group.%'", nil
+	case "calls":
+		return " AND event LIKE 'call.%'", nil
 	default:
 		return "", ErrActivityFilter
 	}

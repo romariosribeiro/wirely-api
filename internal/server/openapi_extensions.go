@@ -23,7 +23,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.18"
+	spec["info"].(map[string]any)["version"] = "0.18.19"
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -32,6 +32,12 @@ func buildExtendedOpenAPI() []byte {
 	for name, schema := range additions {
 		schemas[name] = schema
 	}
+	spec["webhooks"] = map[string]any{"call.log": map[string]any{"post": map[string]any{
+		"summary":     "Registro de chamada sincronizado pelo WhatsApp",
+		"description": "Ative CALL no webhook da instância. Use instanceId e data.id para relacionar o registro aos demais eventos da mesma chamada.",
+		"requestBody": jsonBody("CallLogEvent"),
+		"responses":   map[string]any{"2XX": map[string]any{"description": "Evento recebido"}},
+	}}}
 	paths["/api/messages/{messageID}/thumbnail"] = downloadAttachmentOperation(
 		"Mensagens", "Baixar miniatura da mensagem", "downloadMessageThumbnail",
 		"Baixa uma miniatura recebida com a mensagem. O ID e a URL são enviados em data.id e data.thumbnail.downloadUrl no evento de mensagem. Retorna 404 quando não há miniatura armazenada.",
@@ -211,6 +217,14 @@ func cookieOperation(summary string, status int, schema string, body map[string]
 }
 
 const openAPIAdditionSchemas = `{
+  "CallLogEvent":{"type":"object","required":["id","event","instanceId","timestamp","data"],"properties":{
+    "id":{"type":"string","description":"Identificador do evento."},"event":{"const":"call.log"},"instanceId":{"type":"string"},"timestamp":{"type":"string","format":"date-time","description":"Horário da atualização do registro."},
+    "data":{"type":"object","required":["id","source","media","durationSeconds"],"properties":{
+      "id":{"type":"string","description":"ID da chamada, compartilhado com call.accept e demais eventos da mesma ligação."},"source":{"const":"app_state"},
+      "media":{"enum":["audio","video",null],"description":"Tipo informado pelo WhatsApp ou null."},"durationSeconds":{"type":["integer","null"],"minimum":0,"description":"Duração em segundos informada pelo WhatsApp ou null."},
+      "result":{"type":"string","example":"CONNECTED"},"incoming":{"type":"boolean"},"creator":{"type":"string"},"group":{"type":"string"},"startedAt":{"type":"string","format":"date-time"}
+    }}
+  }},
   "ReplyOptions":{"type":"object","required":["messageId"],"properties":{"messageId":{"type":"string","description":"ID da mensagem respondida."},"participant":{"type":"string","description":"Autor da mensagem; necessário ao responder mensagens recebidas em grupo."},"text":{"type":"string","description":"Texto citado opcional quando disponível."}}},
   "LiveLocationRequest":{"type":"object","required":["recipient","latitude","longitude"],"properties":{"recipient":{"type":"string"},"latitude":{"type":"number","minimum":-90,"maximum":90},"longitude":{"type":"number","minimum":-180,"maximum":180},"accuracy":{"type":"integer"},"speed":{"type":"number"},"bearing":{"type":"integer","maximum":359},"caption":{"type":"string"},"sequence":{"type":"integer"},"timeOffset":{"type":"integer"}}},
   "ForwardMessageRequest":{"type":"object","required":["chat","messageId","recipient"],"properties":{"chat":{"type":"string"},"messageId":{"type":"string"},"recipient":{"type":"string"}}},

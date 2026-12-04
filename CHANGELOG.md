@@ -5,6 +5,11 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.19] - 2026-12-04
+
+- Publish synchronized call logs with media type, duration, and outcome when provided by WhatsApp.
+- Show call records under Activity and document the `call.log` webhook.
+
 ## [0.18.18] - 2026-12-02
 
 - Add authenticated downloads for message thumbnails and shared group history bundles.
@@ -315,7 +320,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.18...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.19...HEAD
+[0.18.19]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.19
 [0.18.18]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.18
 [0.18.17]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.17
 [0.18.16]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.16

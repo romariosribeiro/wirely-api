@@ -7,6 +7,37 @@ import (
 	"time"
 )
 
+func TestActivityCallLogDeduplicatesReplaysAndKeepsUpdates(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	instance, err := store.CreateInstance(ctx, "Calls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]any{"id": "call-1", "media": "audio", "durationSeconds": nil}
+	now := time.Now().UTC().Format(time.RFC3339)
+	for _, test := range []struct {
+		id       string
+		seconds  any
+		inserted bool
+	}{
+		{"first", nil, true}, {"replay", nil, false}, {"finished", 12, true},
+	} {
+		data["durationSeconds"] = test.seconds
+		inserted, err := store.SaveActivityEvent(ctx, test.id, instance.ID, "call.log", now, data)
+		if err != nil || inserted != test.inserted {
+			t.Fatalf("save %s: inserted=%v err=%v", test.id, inserted, err)
+		}
+	}
+	if _, total, err := store.ListActivityEvents(ctx, instance.ID, "calls", 1, 20); err != nil || total != 2 {
+		t.Fatalf("unexpected call log history: total=%d err=%v", total, err)
+	}
+}
+
 func TestActivityHistoryFilteringPagingAndDedupe(t *testing.T) {
 	store, err := Open(t.TempDir())
 	if err != nil {

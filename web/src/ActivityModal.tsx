@@ -9,6 +9,8 @@ const eventLabels: Record<string, string> = {
   'message.reaction': 'Reação', 'message.receipt': 'Recibo de mensagem',
   'instance.status': 'Conexão alterada', 'presence.updated': 'Presença atualizada',
   'group.updated': 'Grupo atualizado', 'status.received': 'Status recebido', 'status.sent': 'Status enviado',
+  'call.offer': 'Chamada iniciada', 'call.accept': 'Chamada atendida', 'call.reject': 'Chamada recusada',
+  'call.terminate': 'Chamada encerrada', 'call.log': 'Registro da chamada',
 }
 
 const jobStatusLabels: Record<MessageJob['status'], string> = {
@@ -43,6 +45,15 @@ function eventLabel(item: ActivityEvent) {
 }
 
 function eventDescription(item: ActivityEvent) {
+  if (item.event === 'call.log') {
+    const media = value(item.data, 'media')
+    const duration = item.data.durationSeconds
+    return [
+      media === 'audio' ? 'Áudio' : media === 'video' ? 'Vídeo' : 'Tipo indisponível',
+      typeof duration === 'number' ? `${duration} s` : 'Duração indisponível',
+      value(item.data, 'result'),
+    ].filter(Boolean).join(' · ')
+  }
   const text = value(item.data, 'text')
   if (text) return text
   const chat = value(item.data, 'chat') || value(item.data, 'from')
@@ -172,6 +183,7 @@ export function ActivityModal({ instance, canOperate, onClose }: { instance: Ins
             {view === 'events' ? <>
               <option value="messages">Mensagens</option><option value="connection">Conexão</option>
               <option value="status">Status</option><option value="presence">Presença</option><option value="groups">Grupos</option>
+              <option value="calls">Chamadas</option>
             </> : view === 'webhooks' ? <><option value="failed">Com falha</option><option value="delivered">Entregues</option></> : <>
               <option value="queued">Agendadas</option><option value="processing">Enviando</option><option value="retrying">Tentando novamente</option>
               <option value="sent">Enviadas</option><option value="failed">Com falha</option><option value="canceled">Canceladas</option>

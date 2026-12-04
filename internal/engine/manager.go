@@ -717,13 +717,19 @@ func (m *Manager) handleEvent(current *session, event any) {
 			data["conversations"] = len(value.Data.GetConversations())
 		}
 		m.emit(newEvent("history.sync", current.id, time.Now().UTC(), data))
+	case *events.AppState:
+		if event, ok := callLogEvent(current.id, value); ok {
+			m.emit(event)
+		}
 	case *events.CallOffer:
 		m.emit(callEvent(current.id, "call.offer", value.BasicCallMeta, value.RemotePlatform, value.RemoteVersion, ""))
 		m.rejectIncomingCall(current, value.BasicCallMeta)
 	case *events.CallOfferNotice:
 		notice := callEvent(current.id, "call.offer", value.BasicCallMeta, "", "", "")
 		notice.Data["source"] = "offer_notice"
-		notice.Data["media"] = value.Media
+		if value.Media == "audio" || value.Media == "video" {
+			notice.Data["media"] = value.Media
+		}
 		notice.Data["type"] = value.Type
 		m.emit(notice)
 		// Group invitations are reported, but RejectCall only supports direct calls.

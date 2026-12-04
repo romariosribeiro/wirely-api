@@ -1016,7 +1016,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.18</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.19</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">
@@ -1191,6 +1191,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
             <article><strong>Retry-After</strong><span>O tempo solicitado pelo destino é respeitado, até 24 horas.</span></article>
             <article><strong>Idempotência</strong><span>Elimine duplicidades pelo header <code>X-Wirely-Delivery</code>.</span></article>
           </div>
+          <div className="docsEndpointNote"><strong>Registro de chamadas</strong><span>Ative <code>CALL</code> para receber <code>call.log</code>. Use <code>instanceId</code> e <code>data.id</code> para unir o registro ao aceite da mesma chamada. <code>data.media</code> e <code>data.durationSeconds</code> ficam como <code>null</code> quando o WhatsApp não informa esses dados.</span></div>
           <div className="docsEndpointNote"><strong>POST /api/webhook/test</strong><span>Enfileira um evento de teste; não exige body.</span></div>
           <EndpointFields path="/api/webhook/test" method="POST" />
           <div className="docsEndpointNote"><strong>GET /api/webhook/jobs/{'{eventID}'}</strong><span>Consulta uma entrega pelo identificador obrigatório.</span></div>

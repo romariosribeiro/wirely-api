@@ -211,6 +211,7 @@ func callEvent(id, eventName string, meta types.BasicCallMeta, remotePlatform, r
 	data := map[string]any{
 		"id": meta.CallID, "from": meta.From.ToNonAD().String(),
 		"creator": meta.CallCreator.ToNonAD().String(),
+		"media":   nil, "durationSeconds": nil,
 	}
 	if !meta.GroupJID.IsEmpty() {
 		data["group"] = meta.GroupJID.String()

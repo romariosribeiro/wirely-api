@@ -738,7 +738,7 @@ Supported selections:
 | Presence | `presence.updated`, `presence.chat` |
 | Groups | `group.updated` |
 | History sync | `history.sync` |
-| Calls | `call.offer`, `call.accept`, `call.reject`, `call.terminate` |
+| Calls | `call.offer`, `call.accept`, `call.reject`, `call.terminate`, `call.log` |
 | Labels | `label.updated`, `label.chat`, `label.message` |
 | Contacts | `contact.updated` |
 | Newsletters | `newsletter.join`, `newsletter.leave`, `newsletter.mute`, `newsletter.live_update` |
@@ -752,6 +752,35 @@ and Instance connection; an empty selection sends no events.
 The administrative `PUT /api/instances/{id}/webhook` accepts
 `{ "url": "https://example.com/events", "enabled": true, "events": ["messages", "connection"], "rotateSecret": false }`.
 The original URL-only payload remains supported for existing integrations.
+
+### Call metadata
+
+Select **Calls** (`CALL` in the connect request). When WhatsApp synchronizes a
+call record, Wirely sends `call.log` to the webhook and stores it under **Activity
+→ Calls**. A video call record can contain the following data:
+
+```json
+{
+  "id": "evt_example",
+  "event": "call.log",
+  "instanceId": "instance_example",
+  "timestamp": "2026-12-04T15:40:21Z",
+  "data": {
+    "id": "call_example",
+    "source": "app_state",
+    "media": "video",
+    "durationSeconds": 24,
+    "result": "CONNECTED",
+    "incoming": true,
+    "startedAt": "2026-12-04T15:39:51Z"
+  }
+}
+```
+
+Use `instanceId` and `data.id` to update the same call across signaling and log
+events. A log can arrive before or after `call.accept`, or be the only event
+for that call. The envelope timestamp refers to the record update. A missing
+media type or duration is represented as `null`. An explicit zero remains zero.
 
 Common events:
 
