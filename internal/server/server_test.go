@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/romariosribeiro/wirely-api/internal/engine"
 	"github.com/romariosribeiro/wirely-api/internal/storage"
 )
 
@@ -138,6 +139,32 @@ func TestSendTextRequiresAvailableEngine(t *testing.T) {
 
 	if response.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected status 503, got %d: %s", response.Code, response.Body.String())
+	}
+}
+
+type recordingAdvancedTextSender struct {
+	recordingSender
+	options engine.MessageOptions
+}
+
+func (s *recordingAdvancedTextSender) SendTextAdvanced(ctx context.Context, instanceID, recipient, message string, options engine.MessageOptions) (engine.SentMessage, error) {
+	s.options = options
+	return s.SendText(ctx, instanceID, recipient, message)
+}
+
+func TestPublicSendTextPassesURLButton(t *testing.T) {
+	store := testStore(t)
+	instance, err := store.CreateInstance(context.Background(), "CTA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sender := &recordingAdvancedTextSender{}
+	request := httptest.NewRequest(http.MethodPost, "/api/send/text", strings.NewReader(`{"recipient":"5511999999999","message":"Pedido pronto","button":{"label":"Abrir pedido","url":"https://example.org/pedido"}}`))
+	request.Header.Set("Authorization", "Bearer "+instance.APIToken)
+	response := httptest.NewRecorder()
+	New(Dependencies{Store: store, Sender: sender}).Handler().ServeHTTP(response, request)
+	if response.Code != http.StatusCreated || sender.options.Button == nil || sender.options.Button.Label != "Abrir pedido" || sender.options.Button.URL != "https://example.org/pedido" {
+		t.Fatalf("button was not forwarded to the engine: %d %s", response.Code, response.Body.String())
 	}
 }
 

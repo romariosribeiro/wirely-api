@@ -132,6 +132,8 @@ func messageText(message *waE2E.Message) string {
 		return message.GetConversation()
 	case message.GetExtendedTextMessage() != nil:
 		return message.GetExtendedTextMessage().GetText()
+	case message.GetInteractiveMessage() != nil:
+		return message.GetInteractiveMessage().GetBody().GetText()
 	case message.GetImageMessage() != nil:
 		return message.GetImageMessage().GetCaption()
 	case message.GetVideoMessage() != nil:

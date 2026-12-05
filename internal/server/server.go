@@ -895,6 +895,7 @@ func (s *Server) sendTextForInstance(w http.ResponseWriter, r *http.Request, ins
 		Mentions    []string             `json:"mentions,omitempty"`
 		Forwarded   bool                 `json:"forwarded,omitempty"`
 		LinkPreview bool                 `json:"linkPreview,omitempty"`
+		Button      *engine.URLButton    `json:"button,omitempty"`
 	}
 	if err := decodeJSON(w, r, &payload); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request")
@@ -905,12 +906,12 @@ func (s *Server) sendTextForInstance(w http.ResponseWriter, r *http.Request, ins
 		return
 	}
 	defer stopPresence()
-	messageOptions := engine.MessageOptions{ReplyTo: payload.ReplyTo, Mentions: payload.Mentions, Forwarded: payload.Forwarded, LinkPreview: payload.LinkPreview}
+	messageOptions := engine.MessageOptions{ReplyTo: payload.ReplyTo, Mentions: payload.Mentions, Forwarded: payload.Forwarded, LinkPreview: payload.LinkPreview, Button: payload.Button}
 	var result engine.SentMessage
 	var err error
 	if advanced, supported := s.sender.(AdvancedMessageSender); supported {
 		result, err = advanced.SendTextAdvanced(r.Context(), instanceID, payload.Recipient, payload.Message, messageOptions)
-	} else if payload.ReplyTo != nil || len(payload.Mentions) > 0 || payload.Forwarded || payload.LinkPreview {
+	} else if payload.ReplyTo != nil || len(payload.Mentions) > 0 || payload.Forwarded || payload.LinkPreview || payload.Button != nil {
 		err = errors.New("advanced message options are unavailable")
 	} else {
 		result, err = s.sender.SendText(r.Context(), instanceID, payload.Recipient, payload.Message)

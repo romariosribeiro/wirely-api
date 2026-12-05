@@ -24,6 +24,7 @@ type MessageOptions struct {
 	Mentions    []string      `json:"mentions,omitempty"`
 	Forwarded   bool          `json:"forwarded,omitempty"`
 	LinkPreview bool          `json:"linkPreview,omitempty"`
+	Button      *URLButton    `json:"button,omitempty"`
 }
 
 func buildMessageContext(chat types.JID, options MessageOptions) (*waE2E.ContextInfo, error) {
@@ -98,6 +99,9 @@ func textMessage(text string, chat types.JID, options MessageOptions) (*waE2E.Me
 }
 
 func applyMessageOptions(message *waE2E.Message, chat types.JID, options MessageOptions) error {
+	if options.Button != nil {
+		return errors.New("button is only supported for text messages")
+	}
 	contextInfo, err := buildMessageContext(chat, options)
 	if err != nil {
 		return err

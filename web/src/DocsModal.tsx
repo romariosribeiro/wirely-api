@@ -1016,7 +1016,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.20</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.21</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">
@@ -1092,7 +1092,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
           </div><button className="secondaryButton" type="button" onClick={() => void copyCode(messageActionCode, 'message-action')}>{messageActionCopied ? 'Copiado ✓' : 'Copiar código'}</button></div>
           <pre className="docsCode docsGroupCode" aria-label={`Exemplo de mensagens e conversas em ${languages.find((item) => item.id === language)?.label}`}><code>{messageActionCode}</code></pre>
           <p className="docsSecurity">Use telefone internacional sem <code>+</code> ou um JID de conversa. Para mensagens recebidas em grupos, informe também <code>participant</code>.</p>
-          <p className="docsDelayNote"><strong>Recursos avançados</strong><span>Texto, localização, contato e mídia aceitam <code>replyTo</code>, <code>mentions</code> e <code>forwarded</code>. Texto aceita <code>linkPreview</code>; imagem e vídeo aceitam <code>viewOnce</code>. Na mídia, envie <code>messageOptions</code> como JSON multipart.</span></p>
+          <p className="docsDelayNote"><strong>Recursos avançados</strong><span>Texto, localização, contato e mídia aceitam <code>replyTo</code>, <code>mentions</code> e <code>forwarded</code>. No texto, use <code>linkPreview</code> para prévia de URL ou <code>button</code> para um botão com link. Imagem e vídeo aceitam <code>viewOnce</code>. Na mídia, envie <code>messageOptions</code> como JSON multipart.</span></p>
         </section>
 
         <AdvancedDocs token={token} />

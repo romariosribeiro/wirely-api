@@ -1,11 +1,43 @@
 package engine
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
 	"go.mau.fi/whatsmeow/types"
 )
+
+func TestOutgoingTextWithURLButton(t *testing.T) {
+	chat := types.NewJID("5511999999999", types.DefaultUserServer)
+	button := &URLButton{Label: "Ver pedido", URL: "https://example.org/pedido?q=1&open=true"}
+	message, extra, err := outgoingTextMessage("Seu pedido está pronto", chat, MessageOptions{Button: button, ReplyTo: &ReplyOptions{MessageID: "ABC"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	interactive := message.GetInteractiveMessage()
+	buttons := interactive.GetNativeFlowMessage().GetButtons()
+	if len(buttons) != 1 || buttons[0].GetName() != "cta_url" || messageText(message) != "Seu pedido está pronto" || interactive.GetContextInfo().GetStanzaID() != "ABC" {
+		t.Fatalf("unexpected interactive message: %v", message)
+	}
+	var parameters map[string]string
+	if err := json.Unmarshal([]byte(buttons[0].GetButtonParamsJSON()), &parameters); err != nil || parameters["display_text"] != button.Label || parameters["url"] != button.URL {
+		t.Fatalf("unexpected CTA parameters: %#v %v", parameters, err)
+	}
+	if len(extra) != 1 || extra[0].AdditionalNodes == nil || (*extra[0].AdditionalNodes)[0].Tag != "biz" {
+		t.Fatalf("expected interactive send metadata: %#v", extra)
+	}
+	for _, options := range []MessageOptions{
+		{Button: button, LinkPreview: true},
+		{Button: &URLButton{URL: button.URL}},
+		{Button: &URLButton{Label: button.Label, URL: "javascript:alert(1)"}},
+		{Button: &URLButton{Label: button.Label, URL: "https://user@example.org"}},
+	} {
+		if _, _, err := outgoingTextMessage("Pedido", chat, options); err == nil {
+			t.Fatalf("expected validation failure for %#v", options)
+		}
+	}
+}
 
 func TestAdvancedTextContext(t *testing.T) {
 	chat := types.NewJID("120363000000000000", types.GroupServer)

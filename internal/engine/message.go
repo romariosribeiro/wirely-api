@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"go.mau.fi/whatsmeow"
+	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/types"
 )
 
@@ -41,11 +43,11 @@ func (m *Manager) SendTextAdvanced(ctx context.Context, id, recipient, message s
 	if err != nil {
 		return SentMessage{}, err
 	}
-	content, err := textMessage(message, jid, options)
+	content, extra, err := outgoingTextMessage(message, jid, options)
 	if err != nil {
 		return SentMessage{}, err
 	}
-	response, err := current.client.SendMessage(ctx, jid, content)
+	response, err := current.client.SendMessage(ctx, jid, content, extra...)
 	if err != nil {
 		return SentMessage{}, fmt.Errorf("send WhatsApp message: %w", err)
 	}
@@ -60,6 +62,25 @@ func (m *Manager) SendTextAdvanced(ctx context.Context, id, recipient, message s
 		ID: string(response.ID), Recipient: display,
 		Timestamp: timestamp.Format(time.RFC3339), Type: "text",
 	}, nil
+}
+
+func outgoingTextMessage(message string, jid types.JID, options MessageOptions) (*waE2E.Message, []whatsmeow.SendRequestExtra, error) {
+	if options.Button == nil {
+		content, err := textMessage(message, jid, options)
+		return content, nil, err
+	}
+	if options.LinkPreview {
+		return nil, nil, errors.New("button cannot be combined with linkPreview")
+	}
+	contextInfo, err := buildMessageContext(jid, options)
+	if err != nil {
+		return nil, nil, err
+	}
+	content, extra, err := options.Button.build(message, contextInfo)
+	if err != nil {
+		return nil, nil, err
+	}
+	return content, []whatsmeow.SendRequestExtra{extra}, nil
 }
 
 func NormalizeRecipient(value string) (string, error) {

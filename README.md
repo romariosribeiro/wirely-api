@@ -340,6 +340,21 @@ curl -X POST https://wirely.example.com/api/send/text \
   -d '{"recipient":"5511999999999","message":"Hello from Wirely","options":{"presence":"composing","delay":2000}}'
 ```
 
+Set `button` for a text message with a single native URL button (experimental).
+The label can have up to 20 characters and the URL must be absolute HTTP or
+HTTPS. Send the button without `linkPreview`.
+
+```json
+{
+  "recipient": "5511999999999",
+  "message": "Seu pedido está pronto.",
+  "button": {
+    "label": "Abrir pedido",
+    "url": "https://example.org/pedido/123"
+  }
+}
+```
+
 ### Media
 
 Only `type` and the file change between image, video, audio, document, and

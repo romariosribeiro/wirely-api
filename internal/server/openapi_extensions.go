@@ -23,7 +23,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.20"
+	spec["info"].(map[string]any)["version"] = "0.18.21"
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -179,6 +179,14 @@ func addAdvancedMessageProperties(schemas map[string]any, name string, linkPrevi
 	properties["forwarded"] = map[string]any{"type": "boolean", "description": "Exibe a indicação de mensagem encaminhada."}
 	if linkPreview {
 		properties["linkPreview"] = map[string]any{"type": "boolean", "description": "Gera automaticamente a prévia do primeiro link."}
+		properties["button"] = map[string]any{
+			"type": "object", "required": []string{"label", "url"}, "additionalProperties": false,
+			"description": "Botão nativo com link (experimental). Use sem linkPreview.",
+			"properties": map[string]any{
+				"label": map[string]any{"type": "string", "minLength": 1, "maxLength": 20, "example": "Abrir pedido"},
+				"url":   map[string]any{"type": "string", "format": "uri", "maxLength": 2048, "description": "URL HTTP ou HTTPS sem credenciais.", "example": "https://example.org/pedido/123"},
+			},
+		}
 	}
 }
 

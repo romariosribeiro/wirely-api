@@ -5,6 +5,10 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.21] - 2026-12-05
+
+- Add an experimental native URL button to `POST /api/send/text`.
+
 ## [0.18.20] - 2026-12-04
 
 - Report the direction of live calls from the call creator and connected account.
@@ -325,7 +329,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.20...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.21...HEAD
+[0.18.21]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.21
 [0.18.20]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.20
 [0.18.19]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.19
 [0.18.18]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.18
