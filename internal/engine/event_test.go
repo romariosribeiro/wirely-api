@@ -2,14 +2,54 @@ package engine
 
 import (
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/romariosribeiro/wirely-api/internal/storage"
+	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
 	"google.golang.org/protobuf/proto"
 )
+
+func TestIgnoreGroupsFiltersMessagesAndReceipts(t *testing.T) {
+	group := types.NewJID("1203631", types.GroupServer)
+	contact := types.NewJID("5511888888888", types.DefaultUserServer)
+	for _, test := range []struct {
+		name         string
+		ignoreGroups bool
+		chat         types.JID
+		want         int
+	}{
+		{"ignored group without group flag", true, group, 0},
+		{"individual conversation", true, contact, 2},
+		{"group with filter off", false, group, 2},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				manager := &Manager{}
+				current := &session{
+					id: "instance", client: &whatsmeow.Client{Store: &store.Device{}},
+					settings: storage.InstanceSettings{IgnoreGroups: test.ignoreGroups},
+				}
+				dispatched := make(chan Event, 2)
+				manager.SetEventHandler(func(event Event) { dispatched <- event })
+				source := types.MessageSource{Chat: test.chat, Sender: contact}
+				manager.handleEvent(current, &events.Receipt{MessageSource: source, MessageIDs: []string{"message-1"}})
+				manager.handleEvent(current, &events.Message{
+					Info:    types.MessageInfo{MessageSource: source, ID: "message-1"},
+					Message: &waE2E.Message{Conversation: proto.String("Hello")},
+				})
+				synctest.Wait()
+				if got := len(dispatched); got != test.want {
+					t.Fatalf("dispatched %d events, want %d", got, test.want)
+				}
+			})
+		})
+	}
+}
 
 func TestIncomingMessageEvent(t *testing.T) {
 	timestamp := time.Date(2026, time.September, 16, 20, 30, 0, 0, time.UTC)

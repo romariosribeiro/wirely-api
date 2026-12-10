@@ -493,7 +493,7 @@ export function ManageModal({ instance, onClose, onChanged, onDeleted }: Props) 
                   onChange={(event) => setSetting('readMessages', event.target.checked)} /><span>{settingsDraft.readMessages ? 'Ligado' : 'Desligado'}</span></span>
               </label>
               <label className="manageBehavior">
-                <span><strong>Ignorar grupos</strong><small>Não processa nem encaminha eventos de mensagens de grupos.</small></span>
+                <span><strong>Ignorar grupos</strong><small>Bloqueia eventos de mensagens e recibos de grupos.</small></span>
                 <span className="manageSwitch"><input type="checkbox" role="switch" checked={settingsDraft.ignoreGroups} disabled={!!busy}
                   onChange={(event) => setSetting('ignoreGroups', event.target.checked)} /><span>{settingsDraft.ignoreGroups ? 'Ligado' : 'Desligado'}</span></span>
               </label>

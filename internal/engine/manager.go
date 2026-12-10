@@ -619,6 +619,7 @@ func (m *Manager) get(id string) (*session, error) {
 func (m *Manager) handleEvent(current *session, event any) {
 	current.mu.RLock()
 	retired := current.retired
+	settings := current.settings
 	current.mu.RUnlock()
 	if retired {
 		return
@@ -677,10 +678,7 @@ func (m *Manager) handleEvent(current *session, event any) {
 	case *events.PairError:
 		m.connectionError(current, value.Error)
 	case *events.Message:
-		current.mu.RLock()
-		settings := current.settings
-		current.mu.RUnlock()
-		if (settings.IgnoreGroups && value.Info.IsGroup) ||
+		if (settings.IgnoreGroups && (value.Info.IsGroup || value.Info.Chat.Server == types.GroupServer)) ||
 			(settings.IgnoreStatus && value.Info.Chat == types.StatusBroadcastJID) {
 			return
 		}
@@ -700,6 +698,9 @@ func (m *Manager) handleEvent(current *session, event any) {
 		}
 		go m.emit(m.prepareIncomingMessage(current, value))
 	case *events.Receipt:
+		if settings.IgnoreGroups && (value.IsGroup || value.Chat.Server == types.GroupServer) {
+			return
+		}
 		go m.emit(receiptEvent(current.id, value, current.client.Store))
 	case *events.Presence:
 		m.rememberPresence(current.id, value)

@@ -50,6 +50,10 @@ type DeliveryRecord struct {
 }
 
 func (s *Store) SaveActivityEvent(ctx context.Context, id, instanceID, event, timestamp string, data map[string]any) (bool, error) {
+	if event == "message.receipt" {
+		receipt, err := s.SaveMessageReceipt(ctx, id, instanceID, timestamp, data)
+		return receipt != nil, err
+	}
 	if id == "" || instanceID == "" || event == "" {
 		return false, errors.New("activity event identity is required")
 	}

@@ -59,10 +59,11 @@ type WebhookConfig struct {
 }
 
 type WebhookTarget struct {
-	URL     string
-	Secret  string
-	Enabled bool
-	Events  []string
+	URL          string
+	Secret       string
+	Enabled      bool
+	Events       []string
+	IgnoreGroups bool
 }
 
 func Open(dataDirectory string) (*Store, error) {
@@ -168,6 +169,19 @@ CREATE INDEX IF NOT EXISTS activity_events_instance_time_idx
     ON activity_events(instance_id, occurred_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS activity_events_dedupe_idx
     ON activity_events(instance_id, event, dedupe_key) WHERE dedupe_key != '';
+CREATE TABLE IF NOT EXISTS message_receipt_keys (
+    instance_id TEXT NOT NULL,
+    chat TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    receipt_type TEXT NOT NULL,
+    from_me INTEGER NOT NULL,
+    delivery_confirmed INTEGER NOT NULL,
+    retry_at INTEGER NOT NULL,
+    message_id TEXT NOT NULL,
+    event_id TEXT NOT NULL REFERENCES activity_events(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    PRIMARY KEY (instance_id, chat, sender, receipt_type, from_me, delivery_confirmed, retry_at, message_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS message_receipt_keys_event_idx ON message_receipt_keys(event_id);
 CREATE TABLE IF NOT EXISTS webhook_deliveries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id TEXT NOT NULL,
@@ -653,8 +667,8 @@ func (s *Store) GetWebhookTarget(ctx context.Context, id string) (WebhookTarget,
 	var target WebhookTarget
 	var rawEvents string
 	if err := s.db.QueryRowContext(ctx,
-		"SELECT webhook_url, webhook_secret, webhook_enabled, webhook_events FROM instances WHERE id = ?", id,
-	).Scan(&target.URL, &target.Secret, &target.Enabled, &rawEvents); err != nil {
+		"SELECT webhook_url, webhook_secret, webhook_enabled, webhook_events, ignore_groups FROM instances WHERE id = ?", id,
+	).Scan(&target.URL, &target.Secret, &target.Enabled, &rawEvents, &target.IgnoreGroups); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return WebhookTarget{}, ErrInstanceNotFound
 		}

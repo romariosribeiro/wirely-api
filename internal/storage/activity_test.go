@@ -3,9 +3,105 @@ package storage
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestMessageReceiptDeduplication(t *testing.T) {
+	dataDir := t.TempDir()
+	store, err := Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	ctx := context.Background()
+	instance, err := store.CreateInstance(ctx, "Receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.CreateInstance(ctx, "Other receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const (
+		phone    = "5511999999999@s.whatsapp.net"
+		lid      = "123@lid"
+		group    = "1203631@g.us"
+		original = "2026-12-09T12:00:00Z"
+		later    = "2026-12-09T12:00:10Z"
+	)
+	verify := func(eventID, instanceID, chat, from, alt, kind, timestamp string, fromMe, confirmed bool, ids, want []string) {
+		t.Helper()
+		data := map[string]any{
+			"ids": ids, "chat": chat, "from": from, "chatAlt": alt,
+			"type": kind, "fromMe": fromMe, "deliveryConfirmed": confirmed,
+		}
+		result, err := store.SaveMessageReceipt(ctx, eventID, instanceID, timestamp, data)
+		if err != nil {
+			t.Fatalf("%s: %v", eventID, err)
+		}
+		got, _ := result["ids"].([]string)
+		if !slices.Equal(want, got) || !slices.Equal(data["ids"].([]string), ids) {
+			t.Fatalf("%s: got %v, want %v", eventID, got, want)
+		}
+	}
+	verify("first", instance.ID, lid, lid, phone, "", original, false, true, []string{"1", "2", "1"}, []string{"1", "2"})
+	verify("overlap", instance.ID, phone, phone, lid, "", later, false, true, []string{"2", "3"}, []string{"3"})
+	verify("read", instance.ID, phone, phone, "", "read", later, false, true, []string{"1"}, []string{"1"})
+	verify("played", instance.ID, phone, phone, "", "played", later, false, true, []string{"1"}, []string{"1"})
+	verify("own", instance.ID, phone, phone, "", "", later, true, false, []string{"1"}, []string{"1"})
+	verify("participant1", instance.ID, group, phone, "", "", later, false, true, []string{"1"}, []string{"1"})
+	verify("participant2", instance.ID, group, lid, "", "", later, false, true, []string{"1"}, []string{"1"})
+	verify("other_instance", other.ID, phone, phone, "", "", later, false, true, []string{"1"}, []string{"1"})
+	verify("retry1", instance.ID, phone, phone, "", "retry", original, false, false, []string{"1"}, []string{"1"})
+	verify("duplicate_retry", instance.ID, phone, phone, "", "retry", original, false, false, []string{"1"}, nil)
+	verify("retry2", instance.ID, phone, phone, "", "retry", later, false, false, []string{"1"}, []string{"1"})
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	verify("replay", instance.ID, phone, phone, "", "", later, false, true, []string{"3", "2", "1"}, nil)
+	item, err := store.GetActivityEvent(ctx, instance.ID, "overlap")
+	if err != nil || fmt.Sprint(item.Data["ids"]) != "[3]" {
+		t.Fatalf("stored receipt did not preserve the filtered batch: %+v %v", item, err)
+	}
+	if err := store.PruneActivity(ctx, -time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	verify("after_pruning", instance.ID, phone, phone, "", "", later, false, true, []string{"1"}, []string{"1"})
+}
+
+func TestConcurrentMessageReceiptsPublishOnce(t *testing.T) {
+	store, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	ctx := context.Background()
+	instance, err := store.CreateInstance(ctx, "Concurrent receipts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]any{"ids": []string{"msg"}, "chat": "123@lid", "from": "123@lid", "type": "read"}
+	var submissions sync.WaitGroup
+	for index := range 10 {
+		submissions.Go(func() {
+			if _, err := store.SaveMessageReceipt(ctx, fmt.Sprintf("receipt_%d", index), instance.ID, "", data); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	submissions.Wait()
+	if _, total, err := store.ListActivityEvents(ctx, instance.ID, "messages", 1, 20); err != nil || total != 1 {
+		t.Fatalf("concurrent receipts: total=%d err=%v", total, err)
+	}
+}
 
 func TestActivityCallLogDeduplicatesReplaysAndKeepsUpdates(t *testing.T) {
 	store, err := Open(t.TempDir())

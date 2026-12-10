@@ -144,10 +144,64 @@ func TestDispatcherRecoversProcessingJobAndManualRetry(t *testing.T) {
 	if err := dispatcher.Retry(event); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, func() bool { return requests.Load() == 2 })
+	waitFor(t, func() bool {
+		job, err := store.GetWebhookJob(context.Background(), instance.ID, event.ID)
+		return err == nil && job.Status == "delivered" && requests.Load() == 2
+	})
 	deliveries, total, err := store.ListWebhookDeliveries(context.Background(), instance.ID, "delivered", 1, 10)
 	if err != nil || total != 2 || !deliveries[0].Manual {
 		t.Fatalf("manual delivery missing: %#v %d %v", deliveries, total, err)
+	}
+}
+
+func TestDispatcherFiltersGroupMessagesAndQueuedReceipts(t *testing.T) {
+	var requests atomic.Int32
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		requests.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer endpoint.Close()
+	store, instance, _ := webhookTestStore(t, endpoint.URL)
+	ctx := context.Background()
+	dispatcher := NewDispatcher(store)
+	defer dispatcher.cancel()
+	dispatcher.client = endpoint.Client()
+	group := engine.Event{
+		ID: "evt_group", InstanceID: instance.ID, Event: "message.receipt",
+		Data: map[string]any{"chat": "1203631@g.us"},
+	}
+	if inserted, err := dispatcher.enqueue(group, false, false); err != nil || !inserted {
+		t.Fatalf("enqueue with filter off: inserted=%t err=%v", inserted, err)
+	}
+	if err := store.UpdateInstanceSettings(ctx, instance.ID, storage.InstanceSettings{IgnoreGroups: true}); err != nil {
+		t.Fatal(err)
+	}
+	groupMessage := engine.Event{
+		ID: "evt_group_message", InstanceID: instance.ID, Event: "message.sent",
+		Data: map[string]any{"chat": "1203631@g.us"},
+	}
+	if _, err := dispatcher.enqueue(groupMessage, false, false); !errors.Is(err, ErrWebhookUnavailable) {
+		t.Fatalf("accepted group message with filter active: %v", err)
+	}
+	if err := dispatcher.Retry(group); !errors.Is(err, ErrWebhookUnavailable) {
+		t.Fatalf("accepted group receipt with filter active: %v", err)
+	}
+	direct := engine.Event{
+		ID: "evt_direct", InstanceID: instance.ID, Event: "message.receipt",
+		Data: map[string]any{"chat": "5511999999999@s.whatsapp.net"},
+	}
+	if inserted, err := dispatcher.enqueue(direct, false, false); err != nil || !inserted {
+		t.Fatalf("enqueue individual receipt: inserted=%t err=%v", inserted, err)
+	}
+	dispatcher.processDue()
+	for eventID, want := range map[string]string{group.ID: "dead", direct.ID: "delivered"} {
+		job, err := store.GetWebhookJob(ctx, instance.ID, eventID)
+		if err != nil || job.Status != want {
+			t.Fatalf("job %s: status=%s want=%s err=%v", eventID, job.Status, want, err)
+		}
+	}
+	if got := requests.Load(); got != 1 {
+		t.Fatalf("expected HTTP request only for individual receipt, got %d", got)
 	}
 }
 

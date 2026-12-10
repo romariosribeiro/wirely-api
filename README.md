@@ -236,6 +236,10 @@ participant. Sender devices and older receipts with unverified origin leave
 delivery unconfirmed. New `message.receipt` events include `fromMe` and
 `deliveryConfirmed` for webhook and SSE consumers.
 
+Wirely deduplicates new receipts before publishing them to webhooks and SSE.
+If a receipt covers several messages, `data.ids` contains only IDs whose
+receipt is new. Delivery, read and playback are separate receipt types.
+
 To delete a chat from the connected WhatsApp account:
 
 ```bash
@@ -742,6 +746,10 @@ Webhooks have an enabled switch and independent event selections. Click **Salvar
 webhook** to persist changes. Disabling preserves the URL, signing secret and
 selection. Saving selections does not rotate the secret. Changing the URL or
 using **Renovar segredo** generates a new secret, shown only at that time.
+
+When **Ignore groups** (`ignoreGroups`) is enabled for an instance, Wirely
+filters incoming group messages and receipts and skips group message events
+already queued for webhook delivery.
 
 Supported selections:
 

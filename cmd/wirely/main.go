@@ -79,6 +79,19 @@ func main() {
 	}
 	defer webhookDispatcher.Close()
 	whatsappManager.SetEventHandler(func(event engine.Event) {
+		if event.Event == "message.receipt" {
+			data, err := store.SaveMessageReceipt(context.Background(), event.ID, event.InstanceID, event.Timestamp, event.Data)
+			if err != nil {
+				slog.Error("failed to persist message receipt", "event_id", event.ID, "instance_id", event.InstanceID, "error", err)
+				return
+			}
+			if data != nil {
+				event.Data = data
+				eventHub.Publish(event)
+				webhookDispatcher.Dispatch(event)
+			}
+			return
+		}
 		eventHub.Publish(event)
 		alertDispatcher.Dispatch(event)
 		inserted, saveErr := store.SaveActivityEvent(context.Background(), event.ID, event.InstanceID, event.Event, event.Timestamp, event.Data)

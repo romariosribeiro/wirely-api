@@ -20,6 +20,7 @@ import (
 	"github.com/romariosribeiro/wirely-api/internal/engine"
 	"github.com/romariosribeiro/wirely-api/internal/security"
 	"github.com/romariosribeiro/wirely-api/internal/storage"
+	"go.mau.fi/whatsmeow/types"
 )
 
 const (
@@ -111,7 +112,7 @@ func (d *Dispatcher) enqueue(event engine.Event, manual, force bool) (bool, erro
 	if err != nil {
 		return false, fmt.Errorf("webhook target lookup: %w", err)
 	}
-	if target.URL == "" || target.Secret == "" || !target.Allows(event.Event) {
+	if !acceptsEvent(target, event) {
 		return false, ErrWebhookUnavailable
 	}
 	body, err := json.Marshal(event)
@@ -129,6 +130,18 @@ func (d *Dispatcher) enqueue(event engine.Event, manual, force bool) (bool, erro
 		d.notify()
 	}
 	return inserted, nil
+}
+
+func acceptsEvent(target storage.WebhookTarget, event engine.Event) bool {
+	if target.URL == "" || target.Secret == "" || !target.Allows(event.Event) {
+		return false
+	}
+	if target.IgnoreGroups && strings.HasPrefix(event.Event, "message.") {
+		isGroup, _ := event.Data["isGroup"].(bool)
+		chat, _ := event.Data["chat"].(string)
+		return !isGroup && !strings.HasSuffix(chat, "@"+types.GroupServer)
+	}
+	return true
 }
 
 func (d *Dispatcher) notify() {
@@ -178,7 +191,7 @@ func (d *Dispatcher) process(job storage.WebhookJob) {
 		d.fail(job, 0, fmt.Errorf("refresh webhook target: %w", err), 0, job.Attempt >= job.MaxAttempts)
 		return
 	}
-	if target.URL == "" || target.Secret == "" || !target.Allows(job.Event) {
+	if !acceptsEvent(target, event) {
 		d.fail(job, 0, ErrWebhookUnavailable, 0, true)
 		return
 	}

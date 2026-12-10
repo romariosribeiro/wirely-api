@@ -165,7 +165,7 @@
   "Ler mensagens": "Read messages",
   "Envia confirmação de leitura automaticamente ao receber mensagens.": "Automatically sends read receipts for incoming messages.",
   "Ignorar grupos": "Ignore groups",
-  "Não processa nem encaminha eventos de mensagens de grupos.": "Does not process or forward group message events.",
+  "Bloqueia eventos de mensagens e recibos de grupos.": "Filters out group message and receipt events.",
   "Ignorar Status": "Ignore Status",
   "Não processa nem encaminha publicações do Status do WhatsApp.": "Does not process or forward WhatsApp Status posts.",
   "Mensagem ao rejeitar chamada": "Call rejection message",
