@@ -36,6 +36,7 @@ func (m *Manager) cacheMessageThumbnail(current *session, message *events.Messag
 	defer cancel()
 	stored, err := m.cacheReceivedFile(ctx, current, thumbnailStorageID(messageID), receivedMediaMetadata{
 		MessageID: messageID, Kind: "thumbnail",
+		Status: message.Info.Chat == types.StatusBroadcastJID && !message.Info.IsFromMe,
 	}, maxMessageThumbnailBytes, func(ctx context.Context, file *os.File) error {
 		if len(thumbnail) == 0 {
 			var err error

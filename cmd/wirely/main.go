@@ -64,11 +64,9 @@ func main() {
 		fail("failed to initialize WhatsApp engine", err)
 	}
 	defer whatsappManager.Close()
-	if removed, pruneErr := whatsappManager.PruneReceivedMedia(time.Now().UTC().Add(-30 * 24 * time.Hour)); pruneErr != nil {
-		slog.Error("failed to prune received media", "error", pruneErr)
-	} else if removed > 0 {
-		slog.Info("old received media removed", "count", removed)
-	}
+	cleanupContext, stopCleanup := context.WithCancel(context.Background())
+	defer stopCleanup()
+	whatsappManager.StartMediaCleanup(cleanupContext)
 	webhookDispatcher := webhook.NewDispatcher(store)
 	alertDispatcher := notify.NewDispatcher(store)
 	alertDispatcher.Start()

@@ -42,6 +42,7 @@ type receivedMediaMetadata struct {
 	FileName  string `json:"fileName"`
 	Size      int64  `json:"size"`
 	SavedAt   string `json:"savedAt"`
+	Status    bool   `json:"status,omitempty"`
 }
 
 type incomingMedia struct {
@@ -111,6 +112,7 @@ func (m *Manager) prepareIncomingMessage(current *session, message *events.Messa
 	defer cancel()
 	stored, err := m.cacheReceivedFile(ctx, current, messageID, receivedMediaMetadata{
 		MessageID: messageID, Kind: media.kind, MIMEType: media.mimeType, FileName: media.fileName,
+		Status: message.Info.Chat == types.StatusBroadcastJID && !message.Info.IsFromMe,
 	}, MaxReceivedMediaBytes, func(ctx context.Context, file *os.File) error {
 		return current.client.DownloadToFile(ctx, media.download, file)
 	})
@@ -250,6 +252,8 @@ func (m *Manager) cacheReceivedFile(ctx context.Context, current *session, stora
 	if current.retired {
 		return receivedMediaMetadata{}, ErrReceivedMediaNotFound
 	}
+	m.mediaMu.Lock()
+	defer m.mediaMu.Unlock()
 	if stored, ok := cachedReceivedMedia(contentPath, metadataPath); ok {
 		return stored, nil
 	}
@@ -257,6 +261,7 @@ func (m *Manager) cacheReceivedFile(ctx context.Context, current *session, stora
 		return receivedMediaMetadata{}, fmt.Errorf("commit received media: %w", err)
 	}
 	if err := os.Rename(metadataFile.Name(), metadataPath); err != nil {
+		_ = os.Remove(contentPath)
 		return receivedMediaMetadata{}, fmt.Errorf("commit received media metadata: %w", err)
 	}
 	return metadata, nil
@@ -285,7 +290,7 @@ func (m *Manager) openReceivedFile(instanceID, storageID, messageID string) (Rec
 	}
 	contentPath, metadataPath := m.receivedMediaPaths(instanceID, storageID)
 	metadata, err := readReceivedMediaMetadata(metadataPath)
-	if err != nil || metadata.MessageID != messageID {
+	if err != nil || metadata.MessageID != messageID || metadata.statusExpired(time.Now()) {
 		return ReceivedMedia{}, ErrReceivedMediaNotFound
 	}
 	file, err := os.Open(contentPath)
@@ -304,7 +309,16 @@ func (m *Manager) openReceivedFile(instanceID, storageID, messageID string) (Rec
 	return ReceivedMedia{File: file, Kind: metadata.Kind, MIMEType: metadata.MIMEType, FileName: metadata.FileName, Size: info.Size(), SavedAt: savedAt}, nil
 }
 
-func (m *Manager) PruneReceivedMedia(before time.Time) (int, error) {
+func (metadata receivedMediaMetadata) statusExpired(now time.Time) bool {
+	if !metadata.Status {
+		return false
+	}
+	savedAt, err := time.Parse(time.RFC3339, metadata.SavedAt)
+	return err == nil && !now.Before(savedAt.Add(24*time.Hour))
+}
+
+func (m *Manager) PruneReceivedMedia(now time.Time) (int, error) {
+	before := now.Add(-30 * 24 * time.Hour)
 	root := filepath.Join(m.dataDirectory, "received-media")
 	removed := 0
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
@@ -318,15 +332,19 @@ func (m *Manager) PruneReceivedMedia(before time.Time) (int, error) {
 			return nil
 		}
 		if strings.HasSuffix(entry.Name(), ".json") {
+			m.mediaMu.Lock()
+			defer m.mediaMu.Unlock()
 			metadata, err := readReceivedMediaMetadata(path)
 			if err != nil {
 				return nil
 			}
 			savedAt, err := time.Parse(time.RFC3339, metadata.SavedAt)
-			if err != nil || !savedAt.Before(before) {
+			if err != nil || (!savedAt.Before(before) && !metadata.statusExpired(now)) {
 				return nil
 			}
-			_ = os.Remove(strings.TrimSuffix(path, ".json") + ".bin")
+			if err := os.Remove(strings.TrimSuffix(path, ".json") + ".bin"); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
 			if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}

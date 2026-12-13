@@ -899,8 +899,13 @@ curl 'http://localhost:8080/api/messages/3EB0ABC/media?format=base64' \
 
 The JSON response contains `messageId`, `type`, `mimetype`, `fileName`,
 `size`, and `data`. Attachments are isolated by instance, limited to 100 MB,
-stored with private filesystem permissions, retained for 30 days, and removed
-when the instance is deleted. Locations and contacts are delivered directly in
+stored with private filesystem permissions, and removed when the instance is
+deleted. Conversation attachments are retained for 30 days. Incoming WhatsApp
+Status media and thumbnails expire 24 hours after Wirely saves them. Downloads
+then return `404`. Wirely removes expired files at startup and every hour.
+Enable **Ignore Status** to skip incoming Status posts before downloading media.
+
+Locations and contacts are delivered directly in
 `data.location` and `data.contact`; reactions include `reaction` and `targetId`.
 
 The request includes `X-Wirely-Event`, `X-Wirely-Delivery`,

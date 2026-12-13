@@ -52,6 +52,7 @@ type Manager struct {
 	dataDirectory  string
 	store          *storage.Store
 	mediaDownloads chan struct{}
+	mediaMu        sync.Mutex
 
 	mu       sync.RWMutex
 	sessions map[string]*session

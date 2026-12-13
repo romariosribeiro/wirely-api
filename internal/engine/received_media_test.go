@@ -8,8 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/romariosribeiro/wirely-api/internal/storage"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
 	"go.mau.fi/whatsmeow/store"
@@ -214,7 +216,7 @@ func TestPruneReceivedMedia(t *testing.T) {
 	oldContent, oldMetadata := writeStoredMedia("old-message", now.Add(-31*24*time.Hour))
 	newContent, newMetadata := writeStoredMedia("new-message", now.Add(-29*24*time.Hour))
 
-	removed, err := manager.PruneReceivedMedia(now.Add(-30 * 24 * time.Hour))
+	removed, err := manager.PruneReceivedMedia(now)
 	if err != nil || removed != 1 {
 		t.Fatalf("unexpected prune result: %d %v", removed, err)
 	}
@@ -228,4 +230,90 @@ func TestPruneReceivedMedia(t *testing.T) {
 			t.Fatalf("recent media was removed: %s: %v", path, err)
 		}
 	}
+}
+
+func TestStatusMediaExpiresAndIsPrunedWhileRunning(t *testing.T) {
+	dir := t.TempDir()
+	db, err := storage.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	instance, err := db.CreateInstance(t.Context(), "Status test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"legacy", "shared"} {
+		_, err := db.SaveActivityEvent(t.Context(), "status-"+id, instance.ID, "status.received",
+			time.Now().Format(time.RFC3339), map[string]any{"id": id, "chat": "status@broadcast"})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = db.SaveActivityEvent(t.Context(), "chat-shared", instance.ID, "message.received",
+		time.Now().Format(time.RFC3339), map[string]any{"id": "shared", "chat": "123@lid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager := &Manager{store: db, dataDirectory: dir, mediaDownloads: make(chan struct{}, 1)}
+	current := &session{id: instance.ID}
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		for _, id := range []string{"legacy", "shared", "chat"} {
+			_, err := manager.cacheReceivedFile(ctx, current, id, receivedMediaMetadata{
+				MessageID: id, Kind: "image", MIMEType: "image/jpeg",
+			}, 1024, func(_ context.Context, file *os.File) error {
+				_, err := file.WriteString("image")
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		time.Sleep(25 * time.Hour)
+		manager.StartMediaCleanup(ctx)
+		synctest.Wait()
+		if _, err := manager.OpenReceivedMedia(ctx, instance.ID, "legacy"); !errors.Is(err, ErrReceivedMediaNotFound) {
+			t.Fatalf("legacy status still available: %v", err)
+		}
+		time.Sleep(5 * time.Minute)
+		msg := &events.Message{
+			Info: types.MessageInfo{ID: "new", MessageSource: types.MessageSource{Chat: types.StatusBroadcastJID}},
+			Message: &waE2E.Message{ExtendedTextMessage: &waE2E.ExtendedTextMessage{
+				JPEGThumbnail: []byte{0xff, 0xd8, 0xff, 0xdb},
+			}},
+		}
+		event := manager.prepareIncomingMessage(current, msg)
+		if event.Data["thumbnail"] == nil {
+			t.Fatal("missing status thumbnail")
+		}
+		time.Sleep(24*time.Hour - time.Second)
+		thumbnail, err := manager.OpenMessageThumbnail(ctx, instance.ID, "new")
+		if err != nil {
+			t.Fatal(err)
+		}
+		thumbnail.File.Close()
+		time.Sleep(time.Second)
+		if _, err := manager.OpenMessageThumbnail(ctx, instance.ID, "new"); !errors.Is(err, ErrReceivedMediaNotFound) {
+			t.Fatalf("expired status thumbnail still available: %v", err)
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		for _, key := range []string{"legacy", thumbnailStorageID("new")} {
+			content, metadata := manager.receivedMediaPaths(instance.ID, key)
+			for _, path := range []string{content, metadata} {
+				if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("expired file still on disk: %s", path)
+				}
+			}
+		}
+		for _, id := range []string{"shared", "chat"} {
+			media, err := manager.OpenReceivedMedia(ctx, instance.ID, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			media.File.Close()
+		}
+	})
 }

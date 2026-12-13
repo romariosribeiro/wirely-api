@@ -5,6 +5,11 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.23] - 2026-12-13
+
+- Expire incoming WhatsApp Status media and thumbnails after 24 hours, including older files identified from the event history.
+- Clean up expired files at startup and every hour while Wirely is running.
+
 ## [0.18.22] - 2026-12-09
 
 - Respect **Ignore groups** for group message receipts and group message webhooks already in the queue.
@@ -334,7 +339,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.22...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.23...HEAD
+[0.18.23]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.23
 [0.18.22]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.22
 [0.18.21]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.21
 [0.18.20]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.20

@@ -265,6 +265,33 @@ FROM webhook_deliveries WHERE instance_id = ? AND id = ?`, instanceID, id).Scan(
 	return item, nil
 }
 
+// ReceivedStatusIDs identifies files saved before media metadata included a
+// status flag. A matching conversation or outgoing post takes precedence.
+func (s *Store) ReceivedStatusIDs(ctx context.Context) (map[string][]string, error) {
+	rows, err := s.db.QueryContext(ctx, `
+SELECT a.instance_id, a.dedupe_key FROM activity_events a
+WHERE a.event = 'status.received' AND a.dedupe_key != ''
+  AND json_extract(a.data_json, '$.chat') = 'status@broadcast'
+  AND NOT EXISTS (
+    SELECT 1 FROM activity_events b
+    WHERE b.instance_id = a.instance_id AND b.dedupe_key = a.dedupe_key AND b.dedupe_key != ''
+      AND b.event IN ('message.received', 'message.sent', 'status.sent')
+  )`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make(map[string][]string)
+	for rows.Next() {
+		var instanceID, messageID string
+		if err := rows.Scan(&instanceID, &messageID); err != nil {
+			return nil, err
+		}
+		ids[instanceID] = append(ids[instanceID], messageID)
+	}
+	return ids, rows.Err()
+}
+
 func (s *Store) PruneActivity(ctx context.Context, retention time.Duration) error {
 	cutoff := time.Now().UTC().Add(-retention).UnixMilli()
 	if _, err := s.db.ExecContext(ctx, "DELETE FROM webhook_jobs WHERE status IN ('delivered', 'dead') AND updated_at < ?", cutoff); err != nil {

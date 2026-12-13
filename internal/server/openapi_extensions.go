@@ -23,7 +23,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.22"
+	spec["info"].(map[string]any)["version"] = "0.18.23"
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)
@@ -40,7 +40,7 @@ func buildExtendedOpenAPI() []byte {
 	}}}
 	paths["/api/messages/{messageID}/thumbnail"] = downloadAttachmentOperation(
 		"Mensagens", "Baixar miniatura da mensagem", "downloadMessageThumbnail",
-		"Baixa uma miniatura recebida com a mensagem. O ID e a URL são enviados em data.id e data.thumbnail.downloadUrl no evento de mensagem. Retorna 404 quando não há miniatura armazenada.",
+		"Baixa uma miniatura recebida com a mensagem. Miniaturas de Status recebidos expiram 24 horas após o armazenamento. O ID e a URL são enviados em data.id e data.thumbnail.downloadUrl no evento de mensagem. Retorna 404 quando não há miniatura armazenada.",
 		[]string{"image/jpeg", "image/webp", "image/png"}, "MessageID",
 	)
 	paths["/api/groups/{groupJID}/history/{messageID}"] = downloadAttachmentOperation(

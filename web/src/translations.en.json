@@ -541,6 +541,7 @@
   "Tipos suportados": "Supported types",
   "Texto, imagem, vídeo, áudio, documento, figurinha, localização, contato e reação.": "Text, image, video, audio, document, sticker, location, contact, and reaction.",
   "Armazenamento seguro": "Secure storage",
+  "Mídias e miniaturas de Status recebidos expiram após 24 horas. Ative Ignorar Status para evitar o download.": "Incoming Status media and thumbnails expire after 24 hours. Enable Ignore Status to skip downloads.",
   "Arquivos isolados por instância, privados e limitados a 100 MB.": "Files are isolated per instance, private, and limited to 100 MB.",
   "Arquivo original": "Original file",
   "Use": "Use",
