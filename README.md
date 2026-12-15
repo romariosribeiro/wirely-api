@@ -830,6 +830,7 @@ Each delivery is an HTTP `POST` with a JSON body:
     "chat": "5511999999999@s.whatsapp.net",
     "fromMe": false,
     "isGroup": false,
+    "isBotForwarded": true,
     "pushName": "Customer",
     "type": "text",
     "text": "Hello Wirely"
@@ -847,9 +848,11 @@ In groups, `phone` identifies the message author, not the group. Existing
 receive the same optional field; previously stored events are not enriched
 retroactively.
 
-Wirely unwraps WhatsApp's `BotForwardedMessage` automatically. For example,
-if a bot forwards a text inquiry, your `message.received` handler can read
-the inquiry from `data.text`. The webhook does not identify the bot.
+New `message.received` events include the boolean `data.isBotForwarded` in
+webhooks, SSE, and history. It is `true` when WhatsApp wraps the message in
+`BotForwardedMessage` and `false` otherwise. A regular forward alone leaves
+the flag `false`. Read the content from `data.text` or `data.media` as usual.
+Older events may omit the field, including when retried.
 
 Media events include a `media` object. `available=true` means the attachment
 can be downloaded with the same instance Bearer token:
@@ -867,6 +870,7 @@ can be downloaded with the same instance Bearer token:
     "chat": "5511999999999@s.whatsapp.net",
     "fromMe": false,
     "isGroup": false,
+    "isBotForwarded": false,
     "type": "image",
     "text": "Comprovante",
     "media": {

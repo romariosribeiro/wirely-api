@@ -112,6 +112,41 @@ func TestDispatcherPersistsSignsRetriesAndDeduplicates(t *testing.T) {
 	}
 }
 
+func TestMessageWebhookPreservesBotForwardedFlag(t *testing.T) {
+	payloads := make(chan engine.Event, 2)
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var event engine.Event
+		if err := json.NewDecoder(r.Body).Decode(&event); err != nil {
+			t.Error(err)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		payloads <- event
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer endpoint.Close()
+	store, instance, _ := webhookTestStore(t, endpoint.URL)
+	dispatcher := NewDispatcher(store)
+	defer dispatcher.cancel()
+	dispatcher.client = endpoint.Client()
+	for _, forwarded := range []bool{true, false} {
+		event := engine.Event{
+			ID: "evt_" + strconv.FormatBool(forwarded), Event: "message.received", InstanceID: instance.ID,
+			Data: map[string]any{"text": "Quero uma cotação", "isBotForwarded": forwarded},
+		}
+		dispatcher.Dispatch(event)
+		dispatcher.processDue()
+		select {
+		case received := <-payloads:
+			if received.Data["isBotForwarded"] != forwarded {
+				t.Fatalf("expected isBotForwarded=%t, got %#v", forwarded, received.Data)
+			}
+		default:
+			t.Fatal("missing message webhook")
+		}
+	}
+}
+
 func TestDispatcherRecoversProcessingJobAndManualRetry(t *testing.T) {
 	var requests atomic.Int32
 	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

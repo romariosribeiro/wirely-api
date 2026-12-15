@@ -83,14 +83,15 @@ func incomingMessageEvent(instanceID string, message *events.Message) Event {
 		messageType = message.Info.Type
 	}
 	data := map[string]any{
-		"id":       string(message.Info.ID),
-		"from":     message.Info.Sender.ToNonAD().String(),
-		"chat":     message.Info.Chat.ToNonAD().String(),
-		"fromMe":   message.Info.IsFromMe,
-		"isGroup":  message.Info.IsGroup,
-		"pushName": message.Info.PushName,
-		"type":     messageType,
-		"text":     messageText(message.Message),
+		"id":             string(message.Info.ID),
+		"from":           message.Info.Sender.ToNonAD().String(),
+		"chat":           message.Info.Chat.ToNonAD().String(),
+		"fromMe":         message.Info.IsFromMe,
+		"isGroup":        message.Info.IsGroup,
+		"isBotForwarded": message.IsBotForwarded,
+		"pushName":       message.Info.PushName,
+		"type":           messageType,
+		"text":           messageText(message.Message),
 	}
 	for _, sender := range []types.JID{message.Info.Sender, message.Info.SenderAlt} {
 		if phone := senderPhoneFromJID(sender); phone != "" {

@@ -5,6 +5,10 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.25] - 2026-12-15
+
+- Include the boolean `data.isBotForwarded` in new incoming message events delivered through webhooks, SSE, and activity history.
+
 ## [0.18.24] - 2026-12-15
 
 - Update whatsmeow from `189ca997a8a8` to `46e3a362c919`.
@@ -345,7 +349,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.24...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.25...HEAD
+[0.18.25]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.25
 [0.18.24]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.24
 [0.18.23]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.23
 [0.18.22]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.22

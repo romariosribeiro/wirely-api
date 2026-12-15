@@ -68,6 +68,9 @@ func TestIncomingMessageEvent(t *testing.T) {
 	if event.Event != "message.received" || event.InstanceID != "instance-1" {
 		t.Fatalf("unexpected event envelope: %#v", event)
 	}
+	if event.Data["isBotForwarded"] != false {
+		t.Fatalf("ordinary messages must include isBotForwarded=false: %#v", event.Data)
+	}
 	if event.Timestamp != timestamp.Format(time.RFC3339) {
 		t.Fatalf("unexpected timestamp: %s", event.Timestamp)
 	}
@@ -99,7 +102,7 @@ func TestIncomingBotForwardedMessage(t *testing.T) {
 		}},
 	}).UnwrapRaw()
 	event := (&Manager{}).prepareIncomingMessage(&session{id: "instance-1"}, message)
-	if !message.IsBotForwarded || event.Event != "message.received" || event.Data["text"] != "Quero uma cotação" {
+	if event.Data["isBotForwarded"] != true || event.Event != "message.received" || event.Data["text"] != "Quero uma cotação" {
 		t.Fatalf("unexpected bot-forwarded message: %#v", event)
 	}
 }
