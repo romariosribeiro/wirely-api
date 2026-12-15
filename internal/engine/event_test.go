@@ -91,6 +91,19 @@ func TestMessageTextUsesMediaCaption(t *testing.T) {
 	}
 }
 
+func TestIncomingBotForwardedMessage(t *testing.T) {
+	message := (&events.Message{
+		Info: types.MessageInfo{ID: "forwarded-1"},
+		RawMessage: &waE2E.Message{BotForwardedMessage: &waE2E.FutureProofMessage{
+			Message: &waE2E.Message{Conversation: proto.String("Quero uma cotação")},
+		}},
+	}).UnwrapRaw()
+	event := (&Manager{}).prepareIncomingMessage(&session{id: "instance-1"}, message)
+	if !message.IsBotForwarded || event.Event != "message.received" || event.Data["text"] != "Quero uma cotação" {
+		t.Fatalf("unexpected bot-forwarded message: %#v", event)
+	}
+}
+
 func TestEditedMessageTextUnwrapsGroupMention(t *testing.T) {
 	message := &events.Message{Message: &waE2E.Message{
 		ProtocolMessage: &waE2E.ProtocolMessage{

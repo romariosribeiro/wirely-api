@@ -847,6 +847,10 @@ In groups, `phone` identifies the message author, not the group. Existing
 receive the same optional field; previously stored events are not enriched
 retroactively.
 
+Wirely unwraps WhatsApp's `BotForwardedMessage` automatically. For example,
+if a bot forwards a text inquiry, your `message.received` handler can read
+the inquiry from `data.text`. The webhook does not identify the bot.
+
 Media events include a `media` object. `available=true` means the attachment
 can be downloaded with the same instance Bearer token:
 

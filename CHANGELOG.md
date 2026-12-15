@@ -5,6 +5,12 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.24] - 2026-12-15
+
+- Update whatsmeow from `189ca997a8a8` to `46e3a362c919`.
+- Read the content of bot-forwarded messages through the existing message events.
+- Include WhatsApp's group history sharing mode when creating groups.
+
 ## [0.18.23] - 2026-12-13
 
 - Expire incoming WhatsApp Status media and thumbnails after 24 hours, including older files identified from the event history.
@@ -339,7 +345,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.23...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.24...HEAD
+[0.18.24]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.24
 [0.18.23]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.23
 [0.18.22]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.22
 [0.18.21]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.21
