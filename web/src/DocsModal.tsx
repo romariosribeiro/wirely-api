@@ -8,7 +8,7 @@ type JSONEndpoint = 'text' | 'location' | 'live-location' | 'contact' | 'poll' |
 type Endpoint = JSONEndpoint | MediaEndpoint
 type GroupEndpoint = 'list' | 'create' | 'join' | 'details' | 'rename' | 'participants' | 'invite' | 'rotate-invite'
 type ProfileEndpoint = 'user-avatar' | 'block-contact' | 'blocklist' | 'check-user' | 'user-contacts' | 'user-info' | 'unblock-contact' | 'get-profile' | 'update-profile' | 'set-photo' | 'delete-photo' | 'get-privacy' | 'update-privacy'
-type InstanceEndpoint = 'login' | 'all' | 'create' | 'settings' | 'delete' | 'details' | 'connect' | 'disconnect' | 'logout' | 'pair' | 'proxy-set' | 'proxy-delete' | 'qr' | 'status' | 'check'
+type InstanceEndpoint = 'login' | 'all' | 'create' | 'settings' | 'delete' | 'details' | 'connect' | 'disconnect' | 'logout' | 'pair' | 'pair-current' | 'proxy-set' | 'proxy-delete' | 'qr' | 'status' | 'check'
 type MessageActionEndpoint = 'delete-message' | 'edit-message' | 'forward-message' | 'mark-read' | 'message-status' | 'delete-chat' | 'archive-chat' | 'mute-chat' | 'pin-chat' | 'unpin-chat' | 'disappearing' | 'set-presence' | 'subscribe-presence' | 'get-presence'
 type OrganizationEndpoint = 'create-newsletter' | 'get-newsletter' | 'invite-newsletter' | 'list-newsletters' | 'newsletter-messages' | 'subscribe-newsletter' | 'add-chat-label' | 'edit-label' | 'add-message-label' | 'remove-chat-label' | 'remove-message-label' | 'add-community-groups' | 'create-community' | 'remove-community-groups'
 type Language = 'curl' | 'laravel' | 'node' | 'python'
@@ -33,7 +33,8 @@ const instanceEndpoints: InstanceEndpointInfo[] = [
   { id: 'connect', method: 'POST', path: '/api/instance/connect', title: 'Conectar', description: 'Configura o webhook e conecta. Sem phone, aguarda até 30 segundos e retorna o QR em Base64; com phone, retorna o pairingCode.', body: '{"subscribe":["MESSAGE","SEND_MESSAGE","READ_RECEIPT","PRESENCE","HISTORY_SYNC","CHAT_PRESENCE","CALL","CONNECTION","LABEL","CONTACT","GROUP","NEWSLETTER","QRCODE"],"webhookUrl":"https://seu-dominio.com/webhook"}' },
   { id: 'disconnect', method: 'POST', path: '/api/instance/disconnect', title: 'Desconectar', description: 'Desconecta sem remover o pareamento existente.' },
   { id: 'logout', method: 'DELETE', path: '/api/instance/logout', title: 'Logout', description: 'Desvincula a conta e apaga o pareamento local.' },
-  { id: 'pair', method: 'POST', path: '/api/instance/pair', title: 'Código de pareamento', description: 'Gera um código temporário usando telefone internacional sem +.', body: '{"phone":"5511999999999"}' },
+  { id: 'pair', method: 'POST', path: '/api/instance/pair', title: 'Código de pareamento', description: 'Use o telefone internacional sem +. A Wirely renova o código quando o WhatsApp solicita e permite. Consulte o código atual em GET /api/instance/pair.', body: '{"phone":"5511999999999"}' },
+  { id: 'pair-current', method: 'GET', path: '/api/instance/pair', title: 'Consultar código de pareamento', description: 'Consulte sem gerar outro código. Em ready, use code. Em refreshing, aguarde. Em manual_required, repita o POST com phone. Sem pareamento ativo, retorna 404. Para receber atualizações, use GET /api/events?events=pairing.updated com o Bearer da instância.' },
   { id: 'proxy-set', method: 'PUT', path: '/api/instance/proxy', title: 'Configurar proxy', description: 'Salva e aplica um proxy HTTP, HTTPS ou SOCKS5 nesta instância. Usuário e senha são opcionais.', body: '{"url":"socks5://usuario:senha@proxy.exemplo.com:1080"}' },
   { id: 'proxy-delete', method: 'DELETE', path: '/api/instance/proxy', title: 'Remover proxy', description: 'Remove o proxy salvo e reconecta a instância diretamente.' },
   { id: 'qr', method: 'GET', path: '/api/instance/qr?format=base64', title: 'Obter QR Code', description: 'Retorna PNG ou JSON Base64 com format=base64.' },
@@ -1016,7 +1017,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.26</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.27</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">

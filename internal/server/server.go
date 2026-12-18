@@ -379,6 +379,7 @@ func New(dependencies Dependencies) *Server {
 	mux.HandleFunc("POST /api/instance/disconnect", server.publicDisconnectInstance)
 	mux.HandleFunc("DELETE /api/instance/logout", server.publicLogoutInstance)
 	mux.HandleFunc("POST /api/instance/pair", server.publicPairInstance)
+	mux.HandleFunc("GET /api/instance/pair", server.publicCurrentPairing)
 	mux.HandleFunc("DELETE /api/instance/proxy", server.publicDeleteInstanceProxy)
 	mux.HandleFunc("PUT /api/instance/proxy", server.publicSetInstanceProxy)
 	mux.HandleFunc("GET /api/instance/qr", server.publicInstanceQR)

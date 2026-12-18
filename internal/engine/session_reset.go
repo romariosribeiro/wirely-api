@@ -13,6 +13,7 @@ import (
 func (m *Manager) discardLoggedOutSession(ctx context.Context, current *session) error {
 	current.mu.Lock()
 	current.retired = true
+	current.endPairingLocked()
 	current.reconnectAllowed = false
 	current.connecting = false
 	current.mu.Unlock()

@@ -130,6 +130,7 @@ func (m *Manager) returnToProxy(current *session) {
 	}
 	current.proxyFallback = false
 	current.proxyRecoveryGen++
+	current.endPairingLocked()
 	current.mu.Unlock()
 	slog.Info("WhatsApp proxy is available again; reconnecting through proxy", "instance_id", current.id)
 	current.client.Disconnect()

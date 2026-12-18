@@ -77,6 +77,10 @@ func main() {
 	}
 	defer webhookDispatcher.Close()
 	whatsappManager.SetEventHandler(func(event engine.Event) {
+		if event.Event == engine.PairingUpdated {
+			eventHub.Publish(event)
+			return
+		}
 		if event.Event == "message.receipt" {
 			data, err := store.SaveMessageReceipt(context.Background(), event.ID, event.InstanceID, event.Timestamp, event.Data)
 			if err != nil {

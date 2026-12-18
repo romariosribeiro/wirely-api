@@ -5,6 +5,12 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.27] - 2026-12-18
+
+- Refresh phone pairing codes when WhatsApp requests an automatic refresh, without sending a second push notification.
+- Add authenticated `GET /api/instance/pair` and opt-in `pairing.updated` events over SSE. Pairing codes stay out of webhooks and activity history.
+- Report `manual_required` if WhatsApp requires user action or the refresh fails.
+
 ## [0.18.26] - 2026-12-18
 
 - Update whatsmeow from `46e3a362c919` to `6986d8707c02` with WhatsApp protocol and binary decoding updates.
@@ -356,7 +362,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.26...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.27...HEAD
+[0.18.27]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.27
 [0.18.26]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.26
 [0.18.25]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.25
 [0.18.24]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.24

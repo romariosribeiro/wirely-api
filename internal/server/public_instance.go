@@ -103,7 +103,8 @@ func (s *Server) publicConnectInstance(w http.ResponseWriter, r *http.Request) {
 		}
 		data["status"] = "pairing"
 		data["pairingCode"] = code
-		data["expiresIn"] = 160
+		data["expiresIn"] = int(engine.PairingWindow / time.Second)
+		w.Header().Set("Cache-Control", "no-store")
 	} else {
 		if err := s.connector.Connect(instanceID); err != nil {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
@@ -287,12 +288,36 @@ func (s *Server) publicLogoutInstance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type pairingProvider interface {
+	CurrentPairing(string) (engine.PairingState, bool)
+}
+
+func (s *Server) publicCurrentPairing(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	id, ok := s.authenticateInstanceRequest(w, r)
+	if !ok {
+		return
+	}
+	provider, ok := s.connector.(pairingProvider)
+	if !ok {
+		writeError(w, http.StatusServiceUnavailable, "phone pairing is unavailable")
+		return
+	}
+	state, active := provider.CurrentPairing(id)
+	if !active {
+		writeError(w, http.StatusNotFound, "no active phone pairing")
+		return
+	}
+	writeJSON(w, http.StatusOK, state)
+}
+
 func (s *Server) publicPairInstance(w http.ResponseWriter, r *http.Request) {
 	instanceID, ok := s.authenticateInstanceRequest(w, r)
 	if !ok {
 		return
 	}
-	if s.engine == nil {
+	pairer, ok := s.connector.(InstancePhonePairer)
+	if !ok {
 		writeError(w, http.StatusServiceUnavailable, "WhatsApp engine is unavailable")
 		return
 	}
@@ -303,7 +328,7 @@ func (s *Server) publicPairInstance(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	code, err := s.engine.PairPhone(r.Context(), instanceID, payload.Phone)
+	code, err := pairer.PairPhone(r.Context(), instanceID, payload.Phone)
 	if errors.Is(err, engine.ErrPairingUnavailable) {
 		writeError(w, http.StatusConflict, err.Error())
 		return
@@ -312,7 +337,8 @@ func (s *Server) publicPairInstance(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"code": code, "expiresIn": 160})
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"code": code, "expiresIn": int(engine.PairingWindow / time.Second)})
 }
 
 func (s *Server) publicDeleteInstanceProxy(w http.ResponseWriter, r *http.Request) {

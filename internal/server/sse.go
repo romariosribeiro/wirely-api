@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/romariosribeiro/wirely-api/internal/engine"
 )
 
 func (s *Server) publicEvents(w http.ResponseWriter, r *http.Request) {
@@ -26,7 +28,7 @@ func (s *Server) publicEvents(w http.ResponseWriter, r *http.Request) {
 	channel, cancel := s.events.Subscribe(instanceID)
 	defer cancel()
 	w.Header().Set("Content-Type", "text/event-stream")
-	w.Header().Set("Cache-Control", "no-cache, no-transform")
+	w.Header().Set("Cache-Control", "no-store, no-transform")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 	_, _ = fmt.Fprint(w, "retry: 3000\n\n")
@@ -47,6 +49,29 @@ func (s *Server) publicEvents(w http.ResponseWriter, r *http.Request) {
 			if len(filter) > 0 {
 				if _, wanted := filter[event.Event]; !wanted {
 					continue
+				}
+			}
+			if event.Event == engine.PairingUpdated {
+				// General-purpose SSE consumers must never receive pairing credentials.
+				if _, requested := filter[engine.PairingUpdated]; !requested || event.InstanceID != instanceID {
+					continue
+				}
+				// A long-lived stream may outlive the Bearer token that opened it.
+				instance, valid, err := s.store.AuthenticateInstanceToken(r.Context(), bearerToken(r.Header.Get("Authorization")))
+				if err != nil || !valid || instance.ID != instanceID {
+					return
+				}
+				provider, ok := s.connector.(pairingProvider)
+				if !ok {
+					continue
+				}
+				state, active := provider.CurrentPairing(instanceID)
+				if !active {
+					continue
+				}
+				event.Data = map[string]any{"status": state.Status, "expiresIn": state.ExpiresIn}
+				if state.Code != "" {
+					event.Data["code"] = state.Code
 				}
 			}
 			data, err := json.Marshal(event)

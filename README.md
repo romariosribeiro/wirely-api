@@ -320,6 +320,39 @@ curl -N 'http://localhost:8080/api/events?events=message.received,presence.updat
   -H 'Authorization: Bearer wly_your_token'
 ```
 
+### Phone pairing and code renewal
+
+Use the instance Bearer token for all three requests. Start with
+`POST /api/instance/pair` or `POST /api/instance/connect` and a JSON body
+such as `{"phone":"5511999999999"}`. The initial responses still use
+`code` and `data.pairingCode`, respectively.
+
+When the phone requests an automatic refresh, Wirely requests a replacement
+without another push notification. Subscribe before pairing or check the
+current state after reconnecting to the stream.
+
+```bash
+curl -N 'http://localhost:8080/api/events?events=pairing.updated' \
+  -H 'Authorization: Bearer wly_your_token'
+
+curl 'http://localhost:8080/api/instance/pair' \
+  -H 'Authorization: Bearer wly_your_token'
+```
+
+The GET response and SSE `data` share the same fields. For example,
+`{"status":"ready","code":"ABCD-EFGH","expiresIn":93}`.
+
+- `ready` — replace the displayed code with `code`.
+- `refreshing` — hide the previous code and wait for the next update.
+- `manual_required` — WhatsApp requires manual renewal or the refresh failed.
+  Ask the user to request a new code with the original POST.
+- HTTP 404 — no active phone pairing. Check `GET /api/instance/status` before starting again.
+
+The remaining time is an upper bound. A refresh does not extend the connection
+window. The code is kept in memory only and cleared when pairing ends.
+Only an explicit SSE subscription to `pairing.updated` can receive the code.
+It is excluded from unfiltered streams, webhooks and activity history.
+
 ## SDK and API collections
 
 The dependency-free PHP 8.1 client is in [`sdk/php`](sdk/php). The importable

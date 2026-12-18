@@ -74,6 +74,9 @@ type session struct {
 
 	mu               sync.RWMutex
 	status           string
+	pairing          *phonePairing
+	pairBusy         bool
+	requestPair      func(context.Context, string, bool, whatsmeow.PairClientType, string) (string, error)
 	qrCode           string
 	qrExpires        time.Time
 	lastError        string
@@ -187,15 +190,13 @@ func (m *Manager) consumeQR(current *session, channel <-chan whatsmeow.QRChannel
 			m.setState(current, "qr", "")
 		case whatsmeow.QRChannelSuccess.Event:
 			current.mu.Lock()
-			current.qrCode = ""
-			current.qrExpires = time.Time{}
+			current.endPairingLocked()
 			current.mu.Unlock()
 			m.setState(current, "connecting", "")
 		case whatsmeow.QRChannelTimeout.Event:
 			current.mu.Lock()
 			current.connecting = false
-			current.qrCode = ""
-			current.qrExpires = time.Time{}
+			current.endPairingLocked()
 			current.mu.Unlock()
 			m.setState(current, "disconnected", "")
 		case whatsmeow.QRChannelEventError:
@@ -215,12 +216,11 @@ func (m *Manager) Disconnect(id string) error {
 	}
 	current.mu.Lock()
 	current.reconnectAllowed = false
+	current.endPairingLocked()
 	current.mu.Unlock()
 	current.client.Disconnect()
 	current.mu.Lock()
 	current.connecting = false
-	current.qrCode = ""
-	current.qrExpires = time.Time{}
 	current.mu.Unlock()
 	m.setState(current, "disconnected", "")
 	return nil
@@ -240,8 +240,7 @@ func (m *Manager) Logout(ctx context.Context, id string) error {
 	current.mu.Lock()
 	current.reconnectAllowed = false
 	current.connecting = false
-	current.qrCode = ""
-	current.qrExpires = time.Time{}
+	current.endPairingLocked()
 	current.mu.Unlock()
 	m.setState(current, "logged_out", "")
 	m.mu.Lock()
@@ -288,11 +287,7 @@ func (m *Manager) PairPhone(ctx context.Context, id, phone string) (string, erro
 		case <-ticker.C:
 		}
 	}
-	code, err := current.client.PairPhone(waitCtx, phone, true, whatsmeow.PairClientChrome, "Chrome (Linux)")
-	if err != nil {
-		return "", fmt.Errorf("request pairing code: %w", err)
-	}
-	return code, nil
+	return m.startPairing(waitCtx, current, phone)
 }
 
 func (m *Manager) ClearProxy(id string) error {
@@ -336,6 +331,7 @@ func (m *Manager) applyProxySettings(current *session, settings storage.ProxySet
 	current.proxyRecoveryGen++
 	if changeRoute {
 		current.proxyFallback = false
+		current.endPairingLocked()
 	}
 	fallback := current.proxyFallback
 	current.mu.Unlock()
@@ -399,6 +395,7 @@ func (m *Manager) Delete(id string) error {
 		current.mu.Lock()
 		current.retired = true
 		current.reconnectAllowed = false
+		current.endPairingLocked()
 		current.mu.Unlock()
 		current.cancel()
 		current.client.Disconnect()
@@ -514,6 +511,7 @@ func (m *Manager) Close() error {
 	for _, current := range sessions {
 		current.mu.Lock()
 		current.reconnectAllowed = false
+		current.endPairingLocked()
 		current.mu.Unlock()
 		current.cancel()
 		current.client.Disconnect()
@@ -582,6 +580,7 @@ func (m *Manager) ensure(ctx context.Context, id string) (*session, error) {
 	current.proxySettings = proxySettings
 	current.proxyConfigured = proxySettings.URL != ""
 	current.client.BackgroundEventCtx = sessionContext
+	current.requestPair = current.client.PairPhone
 	// Paired sessions retry startup network failures as well as later outages.
 	current.client.InitialAutoReconnect = device.ID != nil
 	current.client.AutoReconnectHook = func(err error) bool {
@@ -629,8 +628,7 @@ func (m *Manager) handleEvent(current *session, event any) {
 	case *events.Connected:
 		current.mu.Lock()
 		current.connecting = false
-		current.qrCode = ""
-		current.qrExpires = time.Time{}
+		current.endPairingLocked()
 		current.mu.Unlock()
 		m.setState(current, "connected", "")
 		current.mu.RLock()
@@ -641,7 +639,12 @@ func (m *Manager) handleEvent(current *session, event any) {
 			presence = types.PresenceAvailable
 		}
 		go func() { _ = current.client.SendPresence(context.Background(), presence) }()
+	case *events.PairCodeRefresh:
+		m.refreshPairing(current, value.ForceManualRefresh)
 	case *events.PairSuccess:
+		current.mu.Lock()
+		current.endPairingLocked()
+		current.mu.Unlock()
 		m.setState(current, "connecting", "")
 	case *events.KeepAliveTimeout:
 		m.setState(current, "connecting", "WhatsApp keepalive timed out")
@@ -651,6 +654,7 @@ func (m *Manager) handleEvent(current *session, event any) {
 		}
 	case *events.Disconnected:
 		current.mu.Lock()
+		current.endPairingLocked()
 		current.connecting = false
 		reconnecting := current.reconnectAllowed && current.client.Store.ID != nil
 		current.mu.Unlock()
@@ -664,14 +668,14 @@ func (m *Manager) handleEvent(current *session, event any) {
 		current.needsFreshDevice = true
 		current.reconnectAllowed = false
 		current.connecting = false
-		current.qrCode = ""
-		current.qrExpires = time.Time{}
+		current.endPairingLocked()
 		current.mu.Unlock()
 		m.setState(current, "logged_out", value.Reason.String())
 	case *events.ConnectFailure:
 		m.connectionError(current, fmt.Errorf("%s: %s", value.Reason.String(), value.Message))
 	case *events.StreamReplaced:
 		current.mu.Lock()
+		current.endPairingLocked()
 		current.reconnectAllowed = false
 		current.connecting = false
 		current.mu.Unlock()
@@ -809,8 +813,7 @@ func (m *Manager) connectionError(current *session, err error) {
 		current.reconnectAllowed = false
 	}
 	current.connecting = false
-	current.qrCode = ""
-	current.qrExpires = time.Time{}
+	current.endPairingLocked()
 	current.mu.Unlock()
 	m.setState(current, "error", message)
 }

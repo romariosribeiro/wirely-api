@@ -83,6 +83,7 @@ func TestPublicInstanceOperationsRequireBearer(t *testing.T) {
 		{http.MethodPost, "/api/instance/connect", "", 0},
 		{http.MethodPost, "/api/instance/disconnect", "", 0},
 		{http.MethodDelete, "/api/instance/logout", "", 0},
+		{http.MethodGet, "/api/instance/pair", "", 0},
 		{http.MethodPost, "/api/instance/pair", `{"phone":"5511999999999"}`, 0},
 		{http.MethodPut, "/api/instance/proxy", `{"url":"socks5://proxy.example:1080"}`, http.StatusOK},
 		{http.MethodDelete, "/api/instance/proxy", "", http.StatusNoContent},
