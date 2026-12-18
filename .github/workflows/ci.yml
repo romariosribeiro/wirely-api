@@ -16,14 +16,14 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Install frontend dependencies
@@ -39,9 +39,11 @@ jobs:
         run: go test ./...
       - name: Vet Go packages
         run: go vet ./...
+      - name: Check Go dependencies for vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Validate installer
         run: |
           sh -n ./install.sh
           sh -n ./deploy/apply-update.sh.template
       - name: Build Wirely
-        run: go build -trimpath -o /tmp/wirely ./cmd/wirely
+        run: ./install.sh --build-only

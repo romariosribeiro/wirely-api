@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"sync"
+
+	"github.com/romariosribeiro/wirely-api/internal/buildinfo"
 )
 
 var extendedOpenAPI struct {
@@ -23,7 +25,7 @@ func buildExtendedOpenAPI() []byte {
 	if json.Unmarshal([]byte(openAPISpec), &spec) != nil {
 		return []byte(openAPISpec)
 	}
-	spec["info"].(map[string]any)["version"] = "0.18.25"
+	spec["info"].(map[string]any)["version"] = buildinfo.Version
 	paths := spec["paths"].(map[string]any)
 	spec["tags"] = append(spec["tags"].([]any), map[string]any{"name": "Status"}, map[string]any{"name": "Alertas"})
 	schemas := spec["components"].(map[string]any)["schemas"].(map[string]any)

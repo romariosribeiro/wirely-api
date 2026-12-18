@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/romariosribeiro/wirely-api/internal/buildinfo"
 )
 
 func TestOpenAPISendRecipientErrors(t *testing.T) {
@@ -56,12 +58,18 @@ func TestOpenAPISpec(t *testing.T) {
 			t.Fatal("missing documentation cache policy")
 		}
 		var spec struct {
+			Info struct {
+				Version string `json:"version"`
+			} `json:"info"`
 			OpenAPI    string         `json:"openapi"`
 			Paths      map[string]any `json:"paths"`
 			Components map[string]any `json:"components"`
 		}
 		if err := json.Unmarshal(response.Body.Bytes(), &spec); err != nil {
 			t.Fatalf("invalid OpenAPI JSON: %v", err)
+		}
+		if spec.Info.Version != buildinfo.Version {
+			t.Fatalf("%s version = %q, want %q", path, spec.Info.Version, buildinfo.Version)
 		}
 		if spec.OpenAPI != "3.1.0" {
 			t.Fatalf("unexpected OpenAPI version %q", spec.OpenAPI)

@@ -21,6 +21,7 @@ ADDRESS_SET="false"
 DATA_DIR_SET="false"
 SECURE_COOKIE_SET="false"
 BUILD_TMP=""
+GO_VERSION="1.27.5"
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
@@ -171,29 +172,30 @@ host_architecture() {
 
 go_is_compatible() {
     command -v go >/dev/null 2>&1 || return 1
-    detected_go_version=$(go env GOVERSION 2>/dev/null | sed 's/^go//')
-    version_at_least "$detected_go_version" "1.26.0"
+    detected_go_version=$(GOTOOLCHAIN=local go env GOVERSION 2>/dev/null | sed 's/^go//')
+    version_at_least "$detected_go_version" "$GO_VERSION"
 }
 
 node_is_compatible() {
     command -v node >/dev/null 2>&1 || return 1
     command -v npm >/dev/null 2>&1 || return 1
     detected_node_version=$(node --version 2>/dev/null | sed 's/^v//')
-    version_at_least "$detected_node_version" "22.0.0"
+    version_at_least "$detected_node_version" "26.0.0"
 }
 
 bootstrap_go() {
     architecture=$1
-    go_release=$(curl -fsSL 'https://go.dev/VERSION?m=text' | sed -n '1p')
-    case "$go_release" in
-        go[0-9]*.[0-9]*) ;;
-        *) fail "could not determine the current Go release" ;;
+    go_release="go$GO_VERSION"
+    # Official archive hashes from https://go.dev/dl/?mode=json
+    case "$architecture" in
+        amd64) go_checksum="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91" ;;
+        arm64) go_checksum="6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb" ;;
+        *) fail "unsupported Go architecture: $architecture" ;;
     esac
     go_archive="$BUILD_TMP/${go_release}.linux-${architecture}.tar.gz"
     go_url="https://go.dev/dl/${go_release}.linux-${architecture}.tar.gz"
     printf 'Downloading %s for the build...\n' "$go_release"
     curl -fL "$go_url" -o "$go_archive"
-    go_checksum=$(curl -fsSL "${go_url}.sha256")
     printf '%s  %s\n' "$go_checksum" "$go_archive" | sha256sum -c -
     mkdir -p "$BUILD_TMP/go"
     tar -xzf "$go_archive" -C "$BUILD_TMP/go" --strip-components=1
@@ -206,12 +208,12 @@ bootstrap_node() {
     node_architecture=$architecture
     [ "$architecture" != "amd64" ] || node_architecture="x64"
     sums_file="$BUILD_TMP/node-shasums.txt"
-    curl -fsSL 'https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt' -o "$sums_file"
+    curl -fsSL 'https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt' -o "$sums_file"
     node_archive_name=$(awk -v suffix="-linux-${node_architecture}.tar.xz" '$2 ~ suffix "$" { print $2; exit }' "$sums_file")
-    [ -n "$node_archive_name" ] || fail "could not determine the current Node.js 22 release"
+    [ -n "$node_archive_name" ] || fail "could not determine the current Node.js 26 release"
     node_archive="$BUILD_TMP/$node_archive_name"
     printf 'Downloading %s for the build...\n' "$node_archive_name"
-    curl -fL "https://nodejs.org/dist/latest-v22.x/$node_archive_name" -o "$node_archive"
+    curl -fL "https://nodejs.org/dist/latest-v26.x/$node_archive_name" -o "$node_archive"
     node_checksum=$(awk -v archive="$node_archive_name" '$2 == archive { print $1; exit }' "$sums_file")
     printf '%s  %s\n' "$node_checksum" "$node_archive" | sha256sum -c -
     mkdir -p "$BUILD_TMP/node"
@@ -237,11 +239,11 @@ prepare_build_tools() {
 
     if [ "$needs_go" = "true" ]; then
         bootstrap_go "$architecture"
-        go_is_compatible || fail "downloaded Go toolchain is older than 1.26"
+        go_is_compatible || fail "downloaded Go toolchain is older than $GO_VERSION"
     fi
     if [ "$needs_node" = "true" ]; then
         bootstrap_node "$architecture"
-        node_is_compatible || fail "downloaded Node.js toolchain is older than 22"
+        node_is_compatible || fail "downloaded Node.js toolchain is older than 26"
     fi
 }
 

@@ -14,14 +14,14 @@ jobs:
         arch: [amd64, arm64]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Build panel
@@ -40,7 +40,7 @@ jobs:
           cp -R deploy dist/
           tar -C dist -czf wirely-${GITHUB_REF_NAME}-linux-${GOARCH}.tar.gz wirely install.sh LICENSE README.md deploy
           sha256sum wirely-${GITHUB_REF_NAME}-linux-${GOARCH}.tar.gz > wirely-${GITHUB_REF_NAME}-linux-${GOARCH}.tar.gz.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wirely-linux-${{ matrix.arch }}
           path: |
@@ -50,11 +50,11 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: wirely-linux-*
           merge-multiple: true
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |

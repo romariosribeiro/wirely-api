@@ -5,6 +5,13 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.26] - 2026-12-18
+
+- Update whatsmeow from `46e3a362c919` to `6986d8707c02` with WhatsApp protocol and binary decoding updates.
+- Build with Go 1.27.5 and Node.js 26 LTS. Update the installer and GitHub Actions workflows.
+- Update the SQLite driver to 1.64.0, Opus decoder to 0.2.0, and Go networking dependencies.
+- Update React to 19.3.1, Vite to 8.4.4, and compatible frontend tooling.
+
 ## [0.18.25] - 2026-12-15
 
 - Include the boolean `data.isBotForwarded` in new incoming message events delivered through webhooks, SSE, and activity history.
@@ -349,7 +356,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.25...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.26...HEAD
+[0.18.26]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.26
 [0.18.25]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.25
 [0.18.24]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.24
 [0.18.23]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.23

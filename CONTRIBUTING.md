@@ -5,7 +5,7 @@ describe the proposed API and compatibility impact in an issue or discussion.
 
 ## Development workflow
 
-1. Install Go 1.26+, Node.js 22+, and npm.
+1. Install Go 1.27.5+, Node.js 26+, and npm.
 2. Run `make web-install` once.
 3. Create a focused branch and keep unrelated changes out of the commit.
 4. Run `make test` before opening the pull request.

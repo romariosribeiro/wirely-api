@@ -62,8 +62,8 @@ written in Go and the panel uses React, TypeScript, and Vite.
 
 ## Requirements for development
 
-- Go 1.26+
-- Node.js 22+
+- Go 1.27.5+
+- Node.js 26+
 - npm
 
 Node.js is only required to develop and compile the panel. Production runs only
