@@ -36,7 +36,7 @@ type ChatSummary struct {
 }
 
 func saveChatMessage(ctx context.Context, tx *sql.Tx, eventID, instanceID, event string, occurredAt time.Time, data map[string]any, raw string) error {
-	if !strings.HasPrefix(event, "message.") || event == "message.receipt" {
+	if !strings.HasPrefix(event, "message.") || event == "message.receipt" || strings.HasPrefix(event, "message.scheduled") {
 		return nil
 	}
 	chat := dataString(data, "chat")

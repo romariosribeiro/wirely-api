@@ -5,6 +5,12 @@ All notable changes to Wirely API are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.18.28] - 2026-12-26
+
+- Update whatsmeow from `6986d8707c02` to `64f7de68a738` with WhatsApp protocol v1060380832 and device-specific event buffer cleanup.
+- Handle native scheduled messages and cancellations from WhatsApp. Only release message content after a successful post or a matching reveal.
+- Add scheduling events to webhooks, SSE and activity. Keep pending data encrypted and scheduling notices out of the inbox.
+
 ## [0.18.27] - 2026-12-18
 
 - Refresh phone pairing codes when WhatsApp requests an automatic refresh, without sending a second push notification.
@@ -362,7 +368,8 @@ All notable changes to Wirely API are documented here. The project follows
   kind selected through `type`.
 - Each instance continues to own a single webhook configuration.
 
-[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.27...HEAD
+[Unreleased]: https://github.com/romariosribeiro/wirely-api/compare/v0.18.28...HEAD
+[0.18.28]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.28
 [0.18.27]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.27
 [0.18.26]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.26
 [0.18.25]: https://github.com/romariosribeiro/wirely-api/releases/tag/v0.18.25

@@ -72,6 +72,7 @@ type session struct {
 	container *sqlstore.Container
 	cancel    context.CancelFunc
 
+	scheduleMu       sync.Mutex
 	mu               sync.RWMutex
 	status           string
 	pairing          *phonePairing
@@ -687,21 +688,13 @@ func (m *Manager) handleEvent(current *session, event any) {
 			(settings.IgnoreStatus && value.Info.Chat == types.StatusBroadcastJID) {
 			return
 		}
-		if bundle := value.Message.GetMessageHistoryBundle(); bundle != nil {
-			go m.handleGroupHistoryBundle(current, value.Info, bundle)
+		if isScheduledSignal(value) {
+			m.handleScheduled(current, value)
 			return
 		}
-		if settings.ReadMessages && !value.Info.IsFromMe {
-			go func() {
-				sender := value.Info.Sender
-				if sender.IsEmpty() {
-					sender = value.Info.Chat
-				}
-				_ = current.client.MarkRead(context.Background(), []types.MessageID{value.Info.ID},
-					value.Info.Timestamp, value.Info.Chat, sender)
-			}()
-		}
-		go m.emit(m.prepareIncomingMessage(current, value))
+		m.deliverMessage(current, value, settings, "", time.Time{})
+	case *events.ScheduledMessagePost, *events.ScheduledMessageReveal:
+		m.handleScheduled(current, value)
 	case *events.Receipt:
 		if settings.IgnoreGroups && (value.IsGroup || value.Chat.Server == types.GroupServer) {
 			return
@@ -840,4 +833,30 @@ func (m *Manager) setState(current *session, status, lastError string) {
 func (m *Manager) persistStatus(id, status string) {
 
 	_ = m.store.UpdateInstanceStatus(context.Background(), id, status)
+}
+
+func (m *Manager) deliverMessage(current *session, value *events.Message, settings storage.InstanceSettings, scheduleID string, scheduledAt time.Time) {
+	if bundle := value.Message.GetMessageHistoryBundle(); bundle != nil {
+		go m.handleGroupHistoryBundle(current, value.Info, bundle)
+		return
+	}
+	if settings.ReadMessages && !value.Info.IsFromMe {
+		go func() {
+			sender := value.Info.Sender
+			if sender.IsEmpty() {
+				sender = value.Info.Chat
+			}
+			_ = current.client.MarkRead(context.Background(), []types.MessageID{value.Info.ID},
+				value.Info.Timestamp, value.Info.Chat, sender)
+		}()
+	}
+	event := m.prepareIncomingMessage(current, value)
+	if scheduleID != "" {
+		event.Data["scheduleId"] = scheduleID
+		event.Data["isScheduled"] = true
+		if !scheduledAt.IsZero() {
+			event.Data["scheduledAt"] = scheduledAt.UTC().Format(time.RFC3339)
+		}
+	}
+	m.emit(event)
 }

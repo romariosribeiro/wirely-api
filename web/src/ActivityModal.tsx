@@ -4,6 +4,10 @@ import { request, type ActivityEvent, type Instance, type MessageJob, type Page,
 type View = 'events' | 'webhooks' | 'queue'
 
 const eventLabels: Record<string, string> = {
+  'message.scheduled': 'Agendamento no WhatsApp',
+  'message.scheduled.post': 'Resultado da publicação agendada',
+  'message.scheduled.reveal': 'Liberação de mensagem agendada',
+  'message.scheduled.cancelled': 'Agendamento cancelado no WhatsApp',
   'message.received': 'Mensagem recebida', 'message.sent': 'Mensagem enviada',
   'message.updated': 'Mensagem editada', 'message.deleted': 'Mensagem apagada',
   'message.reaction': 'Reação', 'message.receipt': 'Recibo de mensagem',

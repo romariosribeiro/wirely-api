@@ -788,7 +788,7 @@ Supported selections:
 
 | Selection | Events |
 | --- | --- |
-| Messages | `message.received`, `message.sent`, `message.updated`, `message.deleted`, `message.reaction`, `message.receipt` |
+| Messages | `message.received`, `message.sent`, `message.updated`, `message.deleted`, `message.reaction`, `message.receipt`, `message.scheduled`, `message.scheduled.post`, `message.scheduled.reveal`, `message.scheduled.cancelled` |
 | Instance connection | `instance.status` |
 | WhatsApp Status | `status.received`, `status.sent` |
 | Presence | `presence.updated`, `presence.chat` |
@@ -841,6 +841,30 @@ Live call events include `data.incoming` when the call creator identifies the
 direction. An offer or accept can also identify `data.media` when WhatsApp
 includes the negotiated media. A synchronized `call.log` can fill in missing
 fields for the same call later.
+
+### Native WhatsApp scheduling
+
+Enable **Messages** to receive these notifications via webhook. They are
+also available through SSE and activity history. This tracks scheduling
+performed in WhatsApp. The existing Wirely queue works independently.
+
+| Event | Meaning |
+| --- | --- |
+| `message.scheduled` | A pending envelope arrived. No message content is included. |
+| `message.scheduled.post` | WhatsApp reported an outgoing publication status in `data.status`. `SUCCESS` does not confirm delivery to the recipient. |
+| `message.scheduled.reveal` | WhatsApp provided a release notification for an incoming message. |
+| `message.scheduled.cancelled` | Scheduling was cancelled. `data.targetId` identifies the original message. |
+
+Use `instanceId` and `data.scheduleId` to associate notifications. A notification
+can arrive before the envelope. Use the original `data.id` to match a cancellation.
+Wait for `message.received` or `message.sent` before processing content. These
+events include `data.isScheduled: true`, `data.scheduleId` and, when available,
+`data.scheduledAt` (UTC). Delivery still requires a recipient receipt.
+
+Wirely stores pending data encrypted using the instance vault. It discards
+the payload after processing or cancellation and checks for expired records
+hourly. Pending records expire 24 hours after the scheduled time or, if
+unknown, 24 hours after the last update. Keep `token.key` with your backups.
 
 Common events:
 

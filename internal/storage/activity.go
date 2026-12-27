@@ -66,7 +66,14 @@ func (s *Store) SaveActivityEvent(ctx context.Context, id, instanceID, event, ti
 		occurredAt = time.Now().UTC()
 	}
 	dedupeKey := ""
-	if event == "call.log" {
+	if strings.HasPrefix(event, "message.scheduled") {
+		if ref, _ := data["scheduleId"].(string); ref != "" {
+			status, _ := data["status"].(string)
+			dedupeKey = ref + ":" + status
+		} else if target, _ := data["targetId"].(string); target != "" {
+			dedupeKey = target
+		}
+	} else if event == "call.log" {
 		// Upstream can replay a call log update. Retain later updates to the same call.
 		digest := sha256.Sum256(raw)
 		dedupeKey = hex.EncodeToString(digest[:])

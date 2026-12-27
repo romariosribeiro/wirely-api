@@ -20,7 +20,7 @@ func (s *Store) openTokenVault(directory string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
 		var count int
-		if err := s.db.QueryRow("SELECT COUNT(*) FROM instances WHERE api_token_ciphertext != ''").Scan(&count); err != nil {
+		if err := s.db.QueryRow("SELECT (SELECT COUNT(*) FROM instances WHERE api_token_ciphertext != '') + EXISTS(SELECT 1 FROM native_schedules WHERE sealed != '')").Scan(&count); err != nil {
 			return fmt.Errorf("check encrypted tokens: %w", err)
 		}
 		var alertValue string

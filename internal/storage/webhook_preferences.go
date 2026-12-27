@@ -22,7 +22,8 @@ func (target WebhookTarget) Allows(event string) bool {
 	}
 	category := ""
 	switch event {
-	case "message.received", "message.sent", "message.updated", "message.deleted", "message.reaction", "message.receipt":
+	case "message.received", "message.sent", "message.updated", "message.deleted", "message.reaction", "message.receipt",
+		"message.scheduled", "message.scheduled.post", "message.scheduled.reveal", "message.scheduled.cancelled":
 		category = "messages"
 	case "instance.status":
 		category = "connection"

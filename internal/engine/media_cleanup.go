@@ -16,6 +16,9 @@ func (m *Manager) StartMediaCleanup(ctx context.Context) {
 		slog.Error("failed to identify older status media", "error", err)
 	}
 	prune := func() {
+		if err := m.store.PruneNativeSchedules(ctx, time.Now()); err != nil {
+			slog.Error("failed to prune native schedules", "error", err)
+		}
 		removed, err := m.PruneReceivedMedia(time.Now())
 		if err != nil {
 			slog.Error("failed to prune received media", "error", err)

@@ -156,6 +156,16 @@ CREATE TABLE IF NOT EXISTS instances (
     webhook_secret TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
+CREATE TABLE IF NOT EXISTS native_schedules (
+    instance_id TEXT NOT NULL REFERENCES instances(id) ON DELETE CASCADE,
+    ref TEXT NOT NULL,
+    message_ref TEXT NOT NULL,
+    sealed TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    PRIMARY KEY (instance_id, ref)
+);
+CREATE INDEX IF NOT EXISTS native_schedules_message_idx ON native_schedules(instance_id, message_ref);
+CREATE INDEX IF NOT EXISTS native_schedules_expiry_idx ON native_schedules(expires_at);
 CREATE TABLE IF NOT EXISTS activity_events (
     id TEXT PRIMARY KEY,
     instance_id TEXT NOT NULL REFERENCES instances(id) ON DELETE CASCADE,
@@ -285,7 +295,7 @@ SELECT id, instance_id,
        occurred_at, data_json
 FROM activity_events
 WHERE event LIKE 'message.%'
-  AND event != 'message.receipt'
+  AND event != 'message.receipt' AND event NOT LIKE 'message.scheduled%'
   AND COALESCE(CAST(json_extract(data_json, '$.chat') AS TEXT), '') != '';
 `
 	if _, err := s.db.ExecContext(ctx, schema); err != nil {

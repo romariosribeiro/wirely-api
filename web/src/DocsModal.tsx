@@ -1017,7 +1017,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
       onCancel={(event) => { event.preventDefault(); onClose() }}>
       <header className="manageHeader">
         <div><p className="eyebrow">REFERÊNCIA DA API</p><h2 id="docs-title">Documentação</h2>
-          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.27</span></div>
+          <span className="docsVersion">OpenAPI 3.1 · Wirely 0.18.28</span></div>
         <button className="closeButton" type="button" aria-label="Fechar documentação" onClick={onClose}>×</button>
       </header>
       <div className="docsBody">
@@ -1173,6 +1173,7 @@ export function DocsModal({ instances, canManage, onClose, onManage }: {
             <article><strong>Resposta Base64</strong><span>Adicione <code>?format=base64</code> para receber JSON.</span></article>
           </div>
           <div className="docsEndpointNote"><strong>Evento message.received</strong><span>Quando <code>media.available</code> for verdadeiro, use <code>media.downloadUrl</code> com o Bearer Token da mesma instância.</span></div>
+          <div className="docsEndpointNote"><strong>Mensagens agendadas no WhatsApp</strong><span>message.scheduled indica uma mensagem pendente. message.scheduled.post informa o resultado da publicação, message.scheduled.reveal sinaliza a liberação e message.scheduled.cancelled identifica o cancelamento por targetId. Use data.scheduleId para correlacionar os eventos. Processe o conteúdo apenas em message.received ou message.sent com data.isScheduled igual a true. Publicação não confirma entrega.</span></div>
           <div className="docsEndpointNote"><strong>Encaminhamento por bot</strong><span>data.isBotForwarded é true quando o WhatsApp indica encaminhamento por bot e false nos demais casos. Eventos antigos podem omitir o campo.</span></div>
           <div className="docsEndpointNote"><strong>Telefone do remetente</strong><span>data.phone é opcional e contém o telefone internacional sem + quando identificado pelo motor. Em grupos, pertence ao autor da mensagem. Se não estiver disponível, o campo é omitido; um LID não é um telefone. from e chat mantêm seus JIDs originais.</span></div>
           <EndpointFields path="/api/messages/{messageID}/media" method="GET" />
